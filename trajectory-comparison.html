@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trajectory Comparison: Physics 1 Widget</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f4f6fa;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px;
+    }
+    .widget-header {
+      background: #1B2A4A;
+      color: #fff;
+      width: 100%;
+      max-width: 640px;
+      border-radius: 8px 8px 0 0;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .gold-bar { width: 4px; height: 28px; background: #C9A84C; border-radius: 2px; flex-shrink: 0; }
+    .widget-header h1 { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .widget-header p { font-size: 11px; color: #C9A84C; margin-top: 2px; }
+    .widget-body {
+      background: #fff;
+      width: 100%;
+      max-width: 640px;
+      padding: 16px 20px;
+      border: 1px solid #dde2ea;
+      border-top: none;
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .legend-swatch { width: 22px; height: 5px; border-radius: 3px; }
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 600px;
+      border-radius: 6px;
+      background: #f0f4f8;
+      border: 1px solid #dde2ea;
+    }
+    .result-panel {
+      margin-top: 14px;
+      min-height: 60px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .result-card {
+      flex: 1;
+      min-width: 120px;
+      border-radius: 6px;
+      padding: 8px 12px;
+      text-align: center;
+      opacity: 0.35;
+      transition: opacity 0.4s;
+      border: 2px solid transparent;
+    }
+    .result-card.landed { opacity: 1; }
+    .result-card.winner { border-color: #C9A84C; }
+    .rc30 { background: #fef2f2; }
+    .rc45 { background: #fefce8; }
+    .rc60 { background: #eff6ff; }
+    .result-card .r-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 3px; }
+    .rc30 .r-label { color: #DC2626; }
+    .rc45 .r-label { color: #a07a00; }
+    .rc60 .r-label { color: #2563EB; }
+    .result-card .r-value { font-size: 20px; font-weight: 700; color: #1B2A4A; }
+    .result-card .r-unit { font-size: 11px; color: #666; margin-top: 2px; }
+    .callout {
+      background: #F5EDD5;
+      border-left: 3px solid #C9A84C;
+      padding: 8px 12px;
+      border-radius: 0 4px 4px 0;
+      font-size: 13px;
+      color: #5a3e00;
+      margin-top: 14px;
+      min-height: 32px;
+      opacity: 0;
+      transition: opacity 0.5s;
+    }
+    .callout.visible { opacity: 1; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    button {
+      flex: 1;
+      min-width: 120px;
+      border: none;
+      border-radius: 4px;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+    }
+    #btnLaunch { background: #1B2A4A; color: #fff; }
+    #btnLaunch:hover { background: #2E4272; }
+    #btnReset { background: #e2e8f0; color: #1B2A4A; }
+    #btnReset:hover { background: #cbd5e1; }
+    .widget-footer {
+      background: #1B2A4A;
+      color: rgba(255,255,255,0.45);
+      font-size: 11px;
+      width: 100%;
+      max-width: 640px;
+      border-radius: 0 0 8px 8px;
+      padding: 8px 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="widget-header">
+  <div class="gold-bar"></div>
+  <div>
+    <h1>Trajectory Comparison</h1>
+    <p>Three projectiles, same speed (20 m/s), three angles: which goes farthest?</p>
+  </div>
+</div>
+
+<div class="widget-body">
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-swatch" style="background:#DC2626"></div><span style="color:#DC2626">30°</span></div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#C9A84C"></div><span style="color:#a07a00">45°</span></div>
+    <div class="legend-item"><div class="legend-swatch" style="background:#2563EB"></div><span style="color:#2563EB">60°</span></div>
+    <div style="font-size:12px;color:#666;align-self:center;">v₀ = 20 m/s &nbsp;|&nbsp; g = 9.8 m/s²</div>
+  </div>
+
+  <canvas id="canvas" height="220"></canvas>
+
+  <div class="result-panel">
+    <div class="result-card rc30" id="rc30">
+      <div class="r-label">30°</div>
+      <div class="r-value" id="rv30">--</div>
+      <div class="r-unit">meters range</div>
+    </div>
+    <div class="result-card rc45" id="rc45">
+      <div class="r-label">45°</div>
+      <div class="r-value" id="rv45">--</div>
+      <div class="r-unit">meters range</div>
+    </div>
+    <div class="result-card rc60" id="rc60">
+      <div class="r-label">60°</div>
+      <div class="r-value" id="rv60">--</div>
+      <div class="r-unit">meters range</div>
+    </div>
+  </div>
+
+  <div class="callout" id="callout">
+    45° achieves the maximum range. Note that 30° and 60° land in exactly the same spot: complementary angles always produce equal ranges with the same launch speed.
+  </div>
+
+  <div class="btn-row">
+    <button id="btnLaunch">Launch All Three</button>
+    <button id="btnReset">Reset</button>
+  </div>
+
+</div>
+
+<div class="widget-footer">Physics 1 (2003380) | Optima Academy Online | hsphysics1-widgets</div>
+
+<script>
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+
+  var V0 = 20, G = 9.8;
+  var CONFIGS = [
+    { deg: 30, color: '#DC2626', cardId: 'rc30', valId: 'rv30' },
+    { deg: 45, color: '#C9A84C', cardId: 'rc45', valId: 'rv45' },
+    { deg: 60, color: '#2563EB', cardId: 'rc60', valId: 'rv60' }
+  ];
+
+  var trajs = CONFIGS.map(function(c) {
+    var rad = c.deg * Math.PI / 180;
+    var vx = V0 * Math.cos(rad);
+    var vy = V0 * Math.sin(rad);
+    var T = 2 * vy / G;
+    var R = vx * T;
+    return { deg: c.deg, color: c.color, cardId: c.cardId, valId: c.valId, vx: vx, vy: vy, T: T, R: R, rad: rad };
+  });
+
+  var T_MAX = trajs.reduce(function(m, t) { return Math.max(m, t.T); }, 0);
+  var R_MAX = trajs.reduce(function(m, t) { return Math.max(m, t.R); }, 0);
+
+  var animRunning = false;
+  var simTime = 0;
+  var ANIM_RATE = 2.0;
+  var lastRaf = null;
+  var landedFlags = [false, false, false];
+  var allDone = false;
+
+  function getLayout() {
+    var W = canvas.clientWidth || 600;
+    canvas.width = W;
+    canvas.height = 220;
+    var ORIG_X = 40;
+    var ORIG_Y = 185;
+    var SCALE = (W - ORIG_X - 30) / R_MAX;
+    return { W: W, ORIG_X: ORIG_X, ORIG_Y: ORIG_Y, SCALE: SCALE };
+  }
+
+  function drawStatic(lo) {
+    ctx.clearRect(0, 0, lo.W, 220);
+    // Sky gradient
+    var grad = ctx.createLinearGradient(0, 0, 0, lo.ORIG_Y);
+    grad.addColorStop(0, '#e8f0f8');
+    grad.addColorStop(1, '#f8fafc');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, lo.W, lo.ORIG_Y);
+
+    // Ground
+    ctx.fillStyle = '#c8d8b0';
+    ctx.fillRect(0, lo.ORIG_Y, lo.W, 220 - lo.ORIG_Y);
+    ctx.strokeStyle = '#8aaa5a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, lo.ORIG_Y);
+    ctx.lineTo(lo.W, lo.ORIG_Y);
+    ctx.stroke();
+
+    // Launch point dot
+    ctx.fillStyle = '#1B2A4A';
+    ctx.beginPath();
+    ctx.arc(lo.ORIG_X, lo.ORIG_Y, 5, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // Range labels on ground
+    trajs.forEach(function(t) {
+      var gx = lo.ORIG_X + t.R * lo.SCALE;
+      ctx.strokeStyle = t.color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(gx, lo.ORIG_Y - 8);
+      ctx.lineTo(gx, lo.ORIG_Y + 6);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  function drawPath(t, progress, lo) {
+    var steps = 80;
+    var tEnd = Math.min(t.T, progress * T_MAX);
+    if (tEnd <= 0) return;
+
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (var i = 0; i <= steps; i++) {
+      var frac = i / steps;
+      var tt = frac * tEnd;
+      var px = lo.ORIG_X + t.vx * tt * lo.SCALE;
+      var py = lo.ORIG_Y - (t.vy * tt - 0.5 * G * tt * tt) * lo.SCALE;
+      if (py > lo.ORIG_Y) py = lo.ORIG_Y;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Moving ball
+    if (progress * T_MAX < t.T) {
+      var bx = lo.ORIG_X + t.vx * tEnd * lo.SCALE;
+      var by = lo.ORIG_Y - (t.vy * tEnd - 0.5 * G * tEnd * tEnd) * lo.SCALE;
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.arc(bx, by, 5, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+
+  function showLanded(t, lo) {
+    var gx = lo.ORIG_X + t.R * lo.SCALE;
+    ctx.fillStyle = t.color;
+    ctx.beginPath();
+    ctx.arc(gx, lo.ORIG_Y, 5, 0, 2 * Math.PI);
+    ctx.fill();
+
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = t.color;
+    ctx.textAlign = 'center';
+    ctx.fillText(t.deg + '°', gx, lo.ORIG_Y + 16);
+    ctx.textAlign = 'left';
+
+    document.getElementById(t.cardId).classList.add('landed');
+    document.getElementById(t.valId).textContent = t.R.toFixed(1);
+
+    if (t.deg === 45) {
+      document.getElementById(t.cardId).classList.add('winner');
+    }
+  }
+
+  function renderFrame(progress) {
+    var lo = getLayout();
+    drawStatic(lo);
+
+    trajs.forEach(function(t, i) {
+      drawPath(t, progress, lo);
+      if (!landedFlags[i] && progress * T_MAX >= t.T) {
+        landedFlags[i] = true;
+        showLanded(t, lo);
+      } else if (landedFlags[i]) {
+        showLanded(t, lo);
+      }
+    });
+
+    if (landedFlags[0] && landedFlags[1] && landedFlags[2] && !allDone) {
+      allDone = true;
+      document.getElementById('callout').classList.add('visible');
+    }
+  }
+
+  function startAnim() {
+    if (animRunning) return;
+    animRunning = true;
+    simTime = 0;
+    allDone = false;
+    landedFlags = [false, false, false];
+    document.getElementById('callout').classList.remove('visible');
+    ['rc30','rc45','rc60'].forEach(function(id) {
+      var el = document.getElementById(id);
+      el.classList.remove('landed');
+      el.classList.remove('winner');
+    });
+    ['rv30','rv45','rv60'].forEach(function(id) {
+      document.getElementById(id).textContent = '--';
+    });
+
+    var prev = null;
+    function step(ts) {
+      if (!prev) prev = ts;
+      var dt = (ts - prev) / 1000;
+      prev = ts;
+      simTime = Math.min(simTime + dt * ANIM_RATE, T_MAX);
+      renderFrame(simTime / T_MAX);
+      if (simTime < T_MAX) {
+        lastRaf = requestAnimationFrame(step);
+      } else {
+        animRunning = false;
+        renderFrame(1.0);
+      }
+    }
+    lastRaf = requestAnimationFrame(step);
+  }
+
+  function resetAll() {
+    animRunning = false;
+    if (lastRaf) cancelAnimationFrame(lastRaf);
+    simTime = 0;
+    allDone = false;
+    landedFlags = [false, false, false];
+    document.getElementById('callout').classList.remove('visible');
+    ['rc30','rc45','rc60'].forEach(function(id) {
+      var el = document.getElementById(id);
+      el.classList.remove('landed');
+      el.classList.remove('winner');
+    });
+    ['rv30','rv45','rv60'].forEach(function(id) {
+      document.getElementById(id).textContent = '--';
+    });
+    var lo = getLayout();
+    drawStatic(lo);
+  }
+
+  document.getElementById('btnLaunch').addEventListener('click', function() {
+    resetAll();
+    startAnim();
+  });
+  document.getElementById('btnReset').addEventListener('click', resetAll);
+  window.addEventListener('resize', function() {
+    if (!animRunning) { var lo = getLayout(); drawStatic(lo); }
+  });
+
+  // Initial draw
+  (function() { var lo = getLayout(); drawStatic(lo); })();
+</script>
+
+</body>
+</html>

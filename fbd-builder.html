@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FBD Builder</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f8fafc; color: #1a1a1a; padding: 16px; }
+
+    .widget-header { text-align: center; margin-bottom: 14px; }
+    .widget-header h1 { font-size: 20px; font-weight: 700; color: #1B2A4A; margin-bottom: 3px; }
+    .widget-header p { font-size: 13px; color: #555; }
+
+    /* Force tile buttons */
+    .tile-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+      justify-content: center;
+    }
+    .tile-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      background: #fff;
+      border: 2px solid #c7cdd1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: #333;
+      min-width: 60px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .tile-btn:hover { border-color: #1B2A4A; background: #f0f4f8; }
+    .tile-btn .tile-symbol { font-size: 18px; }
+    .tile-btn .tile-label { font-size: 10px; color: #666; font-weight: 600; }
+
+    /* Main layout */
+    .main-area {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+      align-items: flex-start;
+    }
+
+    /* Canvas panel */
+    .canvas-panel {
+      flex: 1;
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 10px;
+      min-width: 0;
+    }
+    canvas { display: block; width: 100%; border-radius: 4px; background: #eef2f7; }
+
+    /* Active forces panel */
+    .forces-panel {
+      width: 180px;
+      flex-shrink: 0;
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .forces-panel h3 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    .force-entry {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .force-entry input[type=number] {
+      width: 52px;
+      padding: 3px 5px;
+      border: 1px solid #c0c8d0;
+      border-radius: 4px;
+      font-size: 12px;
+      text-align: right;
+    }
+    .force-entry .remove-btn {
+      background: #e8ecf0;
+      border: none;
+      border-radius: 4px;
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #555;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .force-entry .remove-btn:hover { background: #fdecea; color: #c0392b; }
+    .no-forces { font-size: 12px; color: #888; font-style: italic; }
+
+    /* Results panel */
+    .results-panel {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .result-card {
+      background: #f0f4f8;
+      border: 1px solid #dde3ea;
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+    .result-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    .result-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1B2A4A;
+    }
+    .result-unit { font-size: 11px; color: #888; margin-top: 2px; }
+
+    /* Verdict */
+    .verdict {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .verdict.balanced { background: #e8f5e9; color: #2D6A2D; border: 1px solid #2D6A2D; }
+    .verdict.unbalanced { background: #fdecea; color: #c0392b; border: 1px solid #c0392b; }
+    .verdict.empty { background: #f0f4f8; color: #888; border: 1px solid #c7cdd1; }
+
+    .reset-row { text-align: center; }
+    button#resetBtn {
+      background: #1B2A4A; color: #fff; border: none;
+      border-radius: 6px; padding: 8px 24px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button#resetBtn:hover { background: #2E4272; }
+  </style>
+</head>
+<body>
+
+<div class="widget-header">
+  <h1>FBD Builder</h1>
+  <p>Click a force tile to add it. Set its magnitude. See whether the FBD is balanced or unbalanced.</p>
+</div>
+
+<!-- Force tile buttons -->
+<div class="tile-row">
+  <button class="tile-btn" data-dir="up" data-label="FN" data-color="#1E4D8C">
+    <span class="tile-symbol">↑</span>
+    <span>FN</span>
+    <span class="tile-label">Normal</span>
+  </button>
+  <button class="tile-btn" data-dir="down" data-label="Fg" data-color="#c0392b">
+    <span class="tile-symbol">↓</span>
+    <span>Fg</span>
+    <span class="tile-label">Gravity</span>
+  </button>
+  <button class="tile-btn" data-dir="right" data-label="Fa→" data-color="#e05a2b">
+    <span class="tile-symbol">→</span>
+    <span>Fa</span>
+    <span class="tile-label">Applied R</span>
+  </button>
+  <button class="tile-btn" data-dir="left" data-label="Fa←" data-color="#e05a2b">
+    <span class="tile-symbol">←</span>
+    <span>Fa</span>
+    <span class="tile-label">Applied L</span>
+  </button>
+  <button class="tile-btn" data-dir="left" data-label="Ff" data-color="#7b3fa0">
+    <span class="tile-symbol">←</span>
+    <span>Ff</span>
+    <span class="tile-label">Friction</span>
+  </button>
+  <button class="tile-btn" data-dir="up" data-label="T" data-color="#2D6A2D">
+    <span class="tile-symbol">↑</span>
+    <span>T</span>
+    <span class="tile-label">Tension</span>
+  </button>
+</div>
+
+<div class="main-area">
+  <!-- FBD canvas -->
+  <div class="canvas-panel">
+    <canvas id="fbdCanvas" height="220"></canvas>
+  </div>
+  <!-- Active forces list -->
+  <div class="forces-panel">
+    <h3>Active Forces</h3>
+    <div id="forcesList"><span class="no-forces">None added yet</span></div>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="results-panel">
+  <div class="results-grid">
+    <div class="result-card">
+      <div class="result-title">Net X (horizontal)</div>
+      <div class="result-value" id="netX">0.0</div>
+      <div class="result-unit">N</div>
+    </div>
+    <div class="result-card">
+      <div class="result-title">Net Y (vertical)</div>
+      <div class="result-value" id="netY">0.0</div>
+      <div class="result-unit">N</div>
+    </div>
+    <div class="result-card">
+      <div class="result-title">|Fnet|</div>
+      <div class="result-value" id="netMag">0.0</div>
+      <div class="result-unit">N</div>
+    </div>
+  </div>
+  <div class="verdict empty" id="verdict">Add forces to begin.</div>
+</div>
+
+<div class="reset-row">
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+  const canvas = document.getElementById('fbdCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const COLORS = {
+    'FN':   '#1E4D8C',
+    'Fg':   '#c0392b',
+    'Fa->': '#e05a2b',
+    'Fa<-': '#e05a2b',
+    'Ff':   '#7b3fa0',
+    'T':    '#2D6A2D',
+  };
+
+  let forces = [];
+  let nextId = 1;
+
+  function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth - 20;
+  }
+
+  function getXY(dir, mag) {
+    const scale = Math.min(mag / 100 * 60, 70) + 18;
+    if (dir === 'up')    return { dx: 0, dy: -scale };
+    if (dir === 'down')  return { dx: 0, dy:  scale };
+    if (dir === 'right') return { dx:  scale, dy: 0 };
+    if (dir === 'left')  return { dx: -scale, dy: 0 };
+    return { dx: 0, dy: 0 };
+  }
+
+  function drawArrow(cx, cy, dx, dy, color, label) {
+    const headLen = 10;
+    const ex = cx + dx, ey = cy + dy;
+    const angle = Math.atan2(dy, dx);
+
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.5;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(ex - headLen * Math.cos(angle - 0.4), ey - headLen * Math.sin(angle - 0.4));
+    ctx.lineTo(ex - headLen * Math.cos(angle + 0.4), ey - headLen * Math.sin(angle + 0.4));
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = color;
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    const lx = ex + (dx === 0 ? (dy < 0 ? 0 : 0) : (dx > 0 ? 18 : -18));
+    const ly = ey + (dy === 0 ? -8 : (dy < 0 ? -8 : 14));
+    ctx.fillText(label, lx, ly);
+  }
+
+  function draw() {
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2, cy = H / 2;
+    const bw = 48, bh = 40;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Ground line
+    ctx.strokeStyle = '#b0bac8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, cy + bh / 2 + 4);
+    ctx.lineTo(W, cy + bh / 2 + 4);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Object box
+    ctx.fillStyle = '#1B2A4A';
+    ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Object', cx, cy + 4);
+
+    // Offset map to avoid arrows at same starting point
+    const offsets = { up: 0, down: 0, left: 0, right: 0 };
+
+    forces.forEach((f) => {
+      const mag = parseFloat(f.mag) || 0;
+      if (mag <= 0) return;
+      const { dx, dy } = getXY(f.dir, mag);
+      const sideOffset = offsets[f.dir] * 14;
+      offsets[f.dir]++;
+
+      let ox = 0, oy = 0;
+      if (f.dir === 'up')    { ox = -bw / 2 + sideOffset; oy = -bh / 2; }
+      if (f.dir === 'down')  { ox = -bw / 2 + sideOffset; oy =  bh / 2; }
+      if (f.dir === 'right') { ox =  bw / 2; oy = -bh / 2 + sideOffset; }
+      if (f.dir === 'left')  { ox = -bw / 2; oy = -bh / 2 + sideOffset; }
+
+      drawArrow(cx + ox, cy + oy, dx, dy, f.color, `${f.label} ${mag}N`);
+    });
+  }
+
+  function describeDirection(nx, ny) {
+    const EPS = 0.5;
+    if (Math.abs(nx) < EPS) return ny > 0 ? 'upward' : 'downward';
+    if (Math.abs(ny) < EPS) return nx > 0 ? 'to the right' : 'to the left';
+    const angleFromHorizontal = Math.abs(Math.atan2(ny, nx) * 180 / Math.PI);
+    const acuteAngle = angleFromHorizontal > 90 ? 180 - angleFromHorizontal : angleFromHorizontal;
+    const vertical = ny > 0 ? 'up' : 'down';
+    const horizontal = nx > 0 ? 'right' : 'left';
+    return `${acuteAngle.toFixed(0)}° from horizontal, ${vertical} and to the ${horizontal}`;
+  }
+
+  function calcNet() {
+    let nx = 0, ny = 0;
+    forces.forEach((f) => {
+      const mag = parseFloat(f.mag) || 0;
+      if (f.dir === 'right') nx += mag;
+      if (f.dir === 'left')  nx -= mag;
+      if (f.dir === 'up')    ny += mag;
+      if (f.dir === 'down')  ny -= mag;
+    });
+    return { nx, ny };
+  }
+
+  function updateResults() {
+    const { nx, ny } = calcNet();
+    const mag = Math.sqrt(nx * nx + ny * ny);
+
+    document.getElementById('netX').textContent = nx.toFixed(1);
+    document.getElementById('netY').textContent = ny.toFixed(1);
+    document.getElementById('netMag').textContent = mag.toFixed(1);
+
+    const v = document.getElementById('verdict');
+    if (forces.length === 0) {
+      v.textContent = 'Add forces to begin.';
+      v.className = 'verdict empty';
+    } else if (mag < 0.5) {
+      v.textContent = 'FBD is BALANCED: Fnet = 0. Object is in equilibrium.';
+      v.className = 'verdict balanced';
+    } else {
+      const dir = describeDirection(nx, ny);
+      v.textContent = `FBD is UNBALANCED: Fnet = ${mag.toFixed(1)} N ${dir}. Object accelerates.`;
+      v.className = 'verdict unbalanced';
+    }
+  }
+
+  function renderList() {
+    const list = document.getElementById('forcesList');
+    if (forces.length === 0) {
+      list.innerHTML = '<span class="no-forces">None added yet</span>';
+      return;
+    }
+    list.innerHTML = '';
+    forces.forEach((f) => {
+      const row = document.createElement('div');
+      row.className = 'force-entry';
+
+      const sym = document.createElement('span');
+      sym.style.color = f.color;
+      sym.style.fontWeight = '700';
+      sym.style.fontSize = '12px';
+      sym.style.minWidth = '36px';
+      sym.textContent = f.label;
+
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.min = '0';
+      inp.max = '999';
+      inp.step = '1';
+      inp.value = f.mag;
+      inp.addEventListener('input', () => {
+        f.mag = parseFloat(inp.value) || 0;
+        draw();
+        updateResults();
+      });
+
+      const nLabel = document.createElement('span');
+      nLabel.style.fontSize = '11px';
+      nLabel.style.color = '#888';
+      nLabel.textContent = 'N';
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'remove-btn';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        forces = forces.filter(x => x.id !== f.id);
+        renderList();
+        draw();
+        updateResults();
+      });
+
+      row.appendChild(sym);
+      row.appendChild(inp);
+      row.appendChild(nLabel);
+      row.appendChild(removeBtn);
+      list.appendChild(row);
+    });
+  }
+
+  document.querySelectorAll('.tile-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const label = btn.dataset.label;
+      const dir   = btn.dataset.dir;
+      const color = btn.dataset.color;
+      const defaultMag = (label === 'Fg' || label === 'FN') ? 49 : 30;
+      forces.push({ id: nextId++, label, dir, color, mag: defaultMag });
+      renderList();
+      draw();
+      updateResults();
+    });
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    forces = [];
+    renderList();
+    draw();
+    updateResults();
+  });
+
+  window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+
+  resizeCanvas();
+  draw();
+  updateResults();
+</script>
+</body>
+</html>

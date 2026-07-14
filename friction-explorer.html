@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Friction Explorer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #f8fafc;
+      color: #1a1a1a;
+      padding: 20px;
+    }
+    .widget-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .widget-header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1B2A4A;
+      margin-bottom: 4px;
+    }
+    .widget-header p {
+      font-size: 14px;
+      color: #555;
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+    .panel h2 {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #555;
+      margin-bottom: 14px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-label {
+      font-size: 13px;
+      font-weight: 700;
+      width: 150px;
+      flex-shrink: 0;
+    }
+    .slider-label.mu   { color: #7b3fa0; }
+    .slider-label.mass { color: #1E4D8C; }
+    .slider-label.fa   { color: #c0392b; }
+    input[type=range] { flex: 1; cursor: pointer; height: 6px; }
+    input[type=range].mu-slider   { accent-color: #7b3fa0; }
+    input[type=range].mass-slider { accent-color: #1E4D8C; }
+    input[type=number] {
+      width: 72px;
+      padding: 4px 8px;
+      border: 1px solid #c0c8d0;
+      border-radius: 4px;
+      font-size: 14px;
+      text-align: right;
+    }
+    .slider-val {
+      font-size: 13px;
+      font-weight: 600;
+      width: 64px;
+      text-align: right;
+    }
+    /* Surface texture bar */
+    .surface-bar {
+      height: 28px;
+      border-radius: 4px;
+      margin: 10px 0 6px 0;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s;
+    }
+    .surface-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      color: #444;
+      margin-bottom: 10px;
+    }
+    /* Readout grid */
+    .readout-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .readout-card {
+      background: #f0f4f8;
+      border: 1px solid #dde3ea;
+      border-radius: 6px;
+      padding: 12px 14px;
+      text-align: center;
+    }
+    .readout-card.highlight {
+      background: #fff3e0;
+      border-color: #e05a2b;
+    }
+    .readout-card.accel-pos { background: #e8f5e9; border-color: #2D6A2D; }
+    .readout-card.accel-neg { background: #fdecea; border-color: #c0392b; }
+    .readout-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    .readout-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1B2A4A;
+    }
+    .readout-value.orange { color: #e05a2b; }
+    .readout-value.green  { color: #2D6A2D; }
+    .readout-value.red    { color: #c0392b; }
+    .readout-unit {
+      font-size: 12px;
+      color: #777;
+      margin-top: 2px;
+    }
+    .note {
+      font-size: 12px;
+      color: #555;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    .reset-row {
+      text-align: center;
+      margin-top: 4px;
+    }
+    button {
+      background: #1B2A4A;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 28px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #2E4272; }
+  </style>
+</head>
+<body>
+
+<div class="widget-header">
+  <h1>Friction Explorer</h1>
+  <p>This widget models an object already sliding in the direction Fa pushes it. Set the kinetic friction coefficient and mass. See how much push force keeps it moving at constant velocity.</p>
+</div>
+
+<!-- Controls -->
+<div class="panel">
+  <h2>Controls</h2>
+
+  <div class="slider-row">
+    <span class="slider-label mu">Kinetic Friction (μk)</span>
+    <input type="range" id="muSlider" class="mu-slider" min="0" max="1" step="0.01" value="0.30">
+    <span class="slider-val" id="muVal">0.30</span>
+  </div>
+
+  <div class="slider-row">
+    <span class="slider-label mass">Mass (m)</span>
+    <input type="range" id="massSlider" class="mass-slider" min="1" max="20" step="1" value="5">
+    <span class="slider-val" id="massVal">5 kg</span>
+  </div>
+
+  <div class="slider-row">
+    <span class="slider-label fa">Applied Force (Fa)</span>
+    <input type="number" id="faInput" min="0" max="999" step="0.5" value="0">
+    <span style="font-size:13px; color:#555;">N</span>
+  </div>
+
+  <!-- Surface texture indicator -->
+  <div class="surface-bar" id="surfaceBar"></div>
+  <div class="surface-label" id="surfaceLabel">Surface: Smooth (μ &lt; 0.2)</div>
+  <p class="note">This is kinetic friction: it opposes sliding once the object is already moving. It is not the same as static friction, which is what lets you start walking or lets a car's tires push it forward; static friction can point in the same direction as motion.</p>
+</div>
+
+<!-- Readouts -->
+<div class="panel">
+  <h2>Results</h2>
+  <div class="readout-grid">
+    <div class="readout-card">
+      <div class="readout-title">Normal Force (FN)</div>
+      <div class="readout-value" id="fnVal">49.0</div>
+      <div class="readout-unit">N &nbsp;(= mg)</div>
+    </div>
+    <div class="readout-card highlight">
+      <div class="readout-title">Friction Force (Ff)</div>
+      <div class="readout-value orange" id="ffVal">14.7</div>
+      <div class="readout-unit">N &nbsp;(= μk × FN, kinetic, opposes sliding)</div>
+    </div>
+    <div class="readout-card highlight">
+      <div class="readout-title">Min Push for Constant v</div>
+      <div class="readout-value orange" id="minFaVal">14.7</div>
+      <div class="readout-unit">N &nbsp;(Fa must equal Ff)</div>
+    </div>
+    <div class="readout-card" id="accelCard">
+      <div class="readout-title">Net Acceleration (a)</div>
+      <div class="readout-value" id="accelVal">-2.94</div>
+      <div class="readout-unit">m/s²</div>
+    </div>
+  </div>
+  <p class="note" id="accelNote"></p>
+</div>
+
+<div class="reset-row">
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+  const muSlider   = document.getElementById('muSlider');
+  const massSlider = document.getElementById('massSlider');
+  const faInput    = document.getElementById('faInput');
+  const muVal      = document.getElementById('muVal');
+  const massVal    = document.getElementById('massVal');
+  const fnVal      = document.getElementById('fnVal');
+  const ffVal      = document.getElementById('ffVal');
+  const minFaVal   = document.getElementById('minFaVal');
+  const accelVal   = document.getElementById('accelVal');
+  const accelCard  = document.getElementById('accelCard');
+  const accelNote  = document.getElementById('accelNote');
+  const surfaceBar = document.getElementById('surfaceBar');
+  const surfaceLabel = document.getElementById('surfaceLabel');
+
+  const G = 9.8;
+
+  function updateSurface(mu) {
+    // Smooth to rough visual
+    let bg, label;
+    if (mu < 0.2) {
+      bg = 'linear-gradient(to right, #d0d8e4, #c8d0dc)';
+      label = 'Surface: Smooth (μ < 0.2)';
+    } else if (mu < 0.5) {
+      const t = (mu - 0.2) / 0.3;
+      bg = 'repeating-linear-gradient(45deg, #b8bec8, #b8bec8 2px, #a8b0bc 2px, #a8b0bc 6px)';
+      label = 'Surface: Moderate (0.2 ≤ μ < 0.5)';
+    } else {
+      bg = 'repeating-linear-gradient(45deg, #8a9098, #8a9098 3px, #707880 3px, #707880 8px)';
+      label = 'Surface: Rough (μ ≥ 0.5)';
+    }
+    surfaceBar.style.background = bg;
+    surfaceLabel.textContent = label;
+  }
+
+  function calculate() {
+    const mu = parseFloat(muSlider.value);
+    const m  = parseFloat(massSlider.value);
+    const Fa = parseFloat(faInput.value) || 0;
+
+    const FN = m * G;
+    const Ff = mu * FN;
+    const a  = (Fa - Ff) / m;
+
+    muVal.textContent   = mu.toFixed(2);
+    massVal.textContent = m + ' kg';
+    fnVal.textContent   = FN.toFixed(1);
+    ffVal.textContent   = Ff.toFixed(1);
+    minFaVal.textContent = Ff.toFixed(1);
+    accelVal.textContent = a.toFixed(2);
+
+    // Color acceleration card
+    accelCard.className = 'readout-card';
+    accelVal.className  = 'readout-value';
+    if (Math.abs(a) < 0.01) {
+      accelCard.classList.add('accel-pos');
+      accelVal.classList.add('green');
+      accelNote.textContent = 'Constant velocity: Fa = Ff, so Fnet = 0.';
+    } else if (a > 0) {
+      accelCard.classList.add('accel-pos');
+      accelVal.classList.add('green');
+      accelNote.textContent = 'Object accelerates: Fa > Ff, so Fnet > 0.';
+    } else {
+      accelCard.classList.add('accel-neg');
+      accelVal.classList.add('red');
+      accelNote.textContent = 'Object decelerates: Fa < Ff, so friction wins.';
+    }
+
+    updateSurface(mu);
+  }
+
+  muSlider.addEventListener('input', calculate);
+  massSlider.addEventListener('input', calculate);
+  faInput.addEventListener('input', calculate);
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    muSlider.value   = 0.30;
+    massSlider.value = 5;
+    faInput.value    = 0;
+    calculate();
+  });
+
+  calculate();
+</script>
+</body>
+</html>

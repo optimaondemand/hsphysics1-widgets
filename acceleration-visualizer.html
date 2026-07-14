@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acceleration Visualizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Georgia, 'Times New Roman', serif;
+      background: #f5f0e8;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 4px;
+      color: #1a1a1a;
+    }
+
+    .subtitle {
+      font-size: 0.92rem;
+      text-align: center;
+      color: #555;
+      margin-bottom: 20px;
+      font-style: italic;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #d0c8b8;
+      border-radius: 8px;
+      padding: 20px 24px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: bold;
+      margin-bottom: 14px;
+      color: #2c2c2c;
+      border-bottom: 1px solid #e5ddd0;
+      padding-bottom: 6px;
+    }
+
+    /* Controls */
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .control-row label {
+      font-size: 0.93rem;
+      min-width: 210px;
+      color: #333;
+    }
+
+    .control-row label span {
+      font-weight: bold;
+      color: #8b3a0f;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 160px;
+      accent-color: #8b3a0f;
+      cursor: pointer;
+    }
+
+    /* Graph area */
+    #graph-container {
+      position: relative;
+      width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fdfaf5;
+    }
+
+    /* Object track */
+    #track-container {
+      position: relative;
+      height: 64px;
+      background: #eee8dc;
+      border: 1px solid #c8bea8;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    #track-line {
+      position: absolute;
+      bottom: 18px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: #a08060;
+    }
+
+    #moving-object {
+      position: absolute;
+      bottom: 22px;
+      width: 28px;
+      height: 28px;
+      background: #8b3a0f;
+      border-radius: 50%;
+      transform: translateX(-50%);
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #moving-object::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      background: #fff;
+      border-radius: 50%;
+      opacity: 0.5;
+    }
+
+    /* Velocity arrow */
+    #velocity-arrow-container {
+      position: absolute;
+      bottom: 34px;
+      pointer-events: none;
+    }
+
+    /* Readout */
+    .readout-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .readout-box {
+      background: #f5f0e8;
+      border: 1px solid #d0c8b8;
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .readout-box .label {
+      font-size: 0.78rem;
+      color: #666;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .readout-box .value {
+      font-size: 1.25rem;
+      font-weight: bold;
+      color: #8b3a0f;
+      font-family: 'Courier New', monospace;
+    }
+
+    .readout-box .unit {
+      font-size: 0.75rem;
+      color: #888;
+    }
+
+    /* Insight box */
+    #insight {
+      background: #f0ebe0;
+      border-left: 4px solid #8b3a0f;
+      border-radius: 0 6px 6px 0;
+      padding: 10px 14px;
+      font-size: 0.91rem;
+      color: #2c2c2c;
+      margin-top: 12px;
+      min-height: 40px;
+      line-height: 1.5;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    button {
+      padding: 8px 20px;
+      font-size: 0.9rem;
+      font-family: Georgia, serif;
+      border: 1px solid #8b3a0f;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #btn-play {
+      background: #8b3a0f;
+      color: #fff;
+    }
+
+    #btn-play:hover { background: #6e2d0a; }
+
+    #btn-reset {
+      background: #fff;
+      color: #8b3a0f;
+    }
+
+    #btn-reset:hover { background: #f5ede6; }
+
+    /* Graph labels */
+    .graph-label {
+      font-size: 0.78rem;
+      color: #666;
+      text-align: center;
+      margin-top: 2px;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 18px;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 24px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .note {
+      font-size: 0.82rem;
+      color: #666;
+      font-style: italic;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Acceleration Visualizer</h1>
+  <p class="subtitle">Set an acceleration; watch velocity grow and the v-t graph build in real time.</p>
+
+  <div class="card">
+    <h2>Controls</h2>
+
+    <div class="control-row">
+      <label>Initial velocity (v<sub>0</sub>): <span id="v0-display">0</span> m/s</label>
+      <input type="range" id="v0-slider" min="-20" max="20" step="1" value="0" />
+    </div>
+
+    <div class="control-row">
+      <label>Acceleration (a): <span id="a-display">2</span> m/s&sup2;</label>
+      <input type="range" id="a-slider" min="-10" max="10" step="0.5" value="2" />
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-play">Play</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Velocity-Time Graph (0 to 10 s)</h2>
+    <div id="graph-container">
+      <canvas id="vt-canvas" height="220"></canvas>
+    </div>
+    <p class="graph-label">Time (s) &rarr;</p>
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-swatch" style="background:#8b3a0f;"></div>
+        <span>Velocity (m/s)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background:#2255aa; border-top: 2px dashed #2255aa; height:0;"></div>
+        <span>Zero line</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Object in Motion</h2>
+    <div id="track-container">
+      <div id="track-line"></div>
+      <div id="moving-object"></div>
+    </div>
+    <p class="note">The object's horizontal position shows displacement from start. It wraps at the edges.</p>
+
+    <div class="readout-grid">
+      <div class="readout-box">
+        <div class="label">Time</div>
+        <div class="value" id="read-t">0.0</div>
+        <div class="unit">s</div>
+      </div>
+      <div class="readout-box">
+        <div class="label">Velocity</div>
+        <div class="value" id="read-v">0.0</div>
+        <div class="unit">m/s</div>
+      </div>
+      <div class="readout-box">
+        <div class="label">Displacement</div>
+        <div class="value" id="read-x">0.0</div>
+        <div class="unit">m</div>
+      </div>
+    </div>
+
+    <div id="insight">Set acceleration and press Play to begin.</div>
+  </div>
+
+<script>
+  // ---- DOM references ----
+  const v0Slider  = document.getElementById('v0-slider');
+  const aSlider   = document.getElementById('a-slider');
+  const v0Display = document.getElementById('v0-display');
+  const aDisplay  = document.getElementById('a-display');
+  const btnPlay   = document.getElementById('btn-play');
+  const btnReset  = document.getElementById('btn-reset');
+  const canvas    = document.getElementById('vt-canvas');
+  const ctx       = canvas.getContext('2d');
+  const objEl     = document.getElementById('moving-object');
+  const trackEl   = document.getElementById('track-container');
+  const readT     = document.getElementById('read-t');
+  const readV     = document.getElementById('read-v');
+  const readX     = document.getElementById('read-x');
+  const insight   = document.getElementById('insight');
+
+  // ---- State ----
+  const T_MAX    = 10;      // seconds shown on graph
+  const FPS      = 60;
+  const DT       = 1 / FPS; // physics timestep
+  const PX_PER_S = 8;       // object track: pixels moved per m/s per frame (visual scale)
+
+  let v0 = 0, a = 2;
+  let running = false;
+  let t = 0, v = 0, x = 0;
+  let rafId = null;
+  let graphPoints = [];     // [{t, v}]
+  let objPixel = 0;         // current horizontal pixel position on track
+
+  // ---- Canvas sizing ----
+  function resizeCanvas() {
+    const w = canvas.parentElement.clientWidth;
+    canvas.width  = w;
+    canvas.height = 220;
+    drawGraph();
+  }
+
+  // ---- Slider listeners ----
+  v0Slider.addEventListener('input', () => {
+    v0 = parseFloat(v0Slider.value);
+    v0Display.textContent = v0;
+    if (!running) resetSim();
+  });
+
+  aSlider.addEventListener('input', () => {
+    a = parseFloat(aSlider.value);
+    aDisplay.textContent = a;
+    if (!running) resetSim();
+  });
+
+  // ---- Graph drawing ----
+  function drawGraph() {
+    const W = canvas.width;
+    const H = canvas.height;
+    const PAD = { top: 20, right: 20, bottom: 30, left: 52 };
+    const plotW = W - PAD.left - PAD.right;
+    const plotH = H - PAD.top  - PAD.bottom;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Background
+    ctx.fillStyle = '#fdfaf5';
+    ctx.fillRect(0, 0, W, H);
+
+    // Determine v range: cover v0 + a*T_MAX with some padding
+    const vAtEnd   = v0 + a * T_MAX;
+    const vMin_raw = Math.min(v0, vAtEnd, 0);
+    const vMax_raw = Math.max(v0, vAtEnd, 0);
+    const vPad     = Math.max(5, (vMax_raw - vMin_raw) * 0.15);
+    const vMin     = vMin_raw - vPad;
+    const vMax     = vMax_raw + vPad;
+    const vRange   = vMax - vMin || 10;
+
+    function toX(tVal) { return PAD.left + (tVal / T_MAX) * plotW; }
+    function toY(vVal) { return PAD.top  + (1 - (vVal - vMin) / vRange) * plotH; }
+
+    // Grid lines (time)
+    ctx.strokeStyle = '#e0d8cc';
+    ctx.lineWidth   = 1;
+    for (let ti = 0; ti <= T_MAX; ti += 2) {
+      const gx = toX(ti);
+      ctx.beginPath(); ctx.moveTo(gx, PAD.top); ctx.lineTo(gx, PAD.top + plotH); ctx.stroke();
+    }
+
+    // Grid lines (velocity: round to nice increments)
+    const niceStep = niceInterval(vRange, 5);
+    const vGridStart = Math.ceil(vMin / niceStep) * niceStep;
+    for (let vi = vGridStart; vi <= vMax + 1e-9; vi += niceStep) {
+      const gy = toY(vi);
+      ctx.beginPath(); ctx.moveTo(PAD.left, gy); ctx.lineTo(PAD.left + plotW, gy); ctx.stroke();
+    }
+
+    // Zero line
+    if (vMin < 0 && vMax > 0) {
+      ctx.strokeStyle = '#2255aa';
+      ctx.lineWidth   = 1.5;
+      ctx.setLineDash([5, 4]);
+      const zy = toY(0);
+      ctx.beginPath(); ctx.moveTo(PAD.left, zy); ctx.lineTo(PAD.left + plotW, zy); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Axes
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(PAD.left, PAD.top);
+    ctx.lineTo(PAD.left, PAD.top + plotH);
+    ctx.lineTo(PAD.left + plotW, PAD.top + plotH);
+    ctx.stroke();
+
+    // Axis labels
+    ctx.fillStyle   = '#444';
+    ctx.font        = '11px Georgia, serif';
+    ctx.textAlign   = 'center';
+    for (let ti = 0; ti <= T_MAX; ti += 2) {
+      ctx.fillText(ti, toX(ti), PAD.top + plotH + 18);
+    }
+    ctx.textAlign = 'right';
+    for (let vi = vGridStart; vi <= vMax + 1e-9; vi += niceStep) {
+      ctx.fillText(vi.toFixed(0), PAD.left - 6, toY(vi) + 4);
+    }
+
+    // Y-axis label
+    ctx.save();
+    ctx.translate(13, PAD.top + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#444';
+    ctx.font      = '11px Georgia, serif';
+    ctx.fillText('v (m/s)', 0, 0);
+    ctx.restore();
+
+    // Shade area under curve (displacement)
+    if (graphPoints.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(toX(graphPoints[0].t), toY(0));
+      for (const p of graphPoints) ctx.lineTo(toX(p.t), toY(p.v));
+      ctx.lineTo(toX(graphPoints[graphPoints.length - 1].t), toY(0));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(139,58,15,0.12)';
+      ctx.fill();
+    }
+
+    // Velocity curve
+    if (graphPoints.length > 1) {
+      ctx.beginPath();
+      ctx.strokeStyle = '#8b3a0f';
+      ctx.lineWidth   = 2.5;
+      ctx.moveTo(toX(graphPoints[0].t), toY(graphPoints[0].v));
+      for (let i = 1; i < graphPoints.length; i++) {
+        ctx.lineTo(toX(graphPoints[i].t), toY(graphPoints[i].v));
+      }
+      ctx.stroke();
+    }
+
+    // Current time dot
+    if (graphPoints.length > 0) {
+      const last = graphPoints[graphPoints.length - 1];
+      ctx.beginPath();
+      ctx.arc(toX(last.t), toY(last.v), 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#8b3a0f';
+      ctx.fill();
+    }
+  }
+
+  function niceInterval(range, targetDivisions) {
+    const raw  = range / targetDivisions;
+    const mag  = Math.pow(10, Math.floor(Math.log10(raw)));
+    const nice = [1, 2, 5, 10];
+    let best   = nice[nice.length - 1] * mag;
+    for (const n of nice) {
+      if (n * mag >= raw) { best = n * mag; break; }
+    }
+    return best;
+  }
+
+  // ---- Object track ----
+  function updateObject() {
+    const trackW = trackEl.clientWidth;
+    // Map position cyclically
+    const visualX = ((objPixel % trackW) + trackW) % trackW;
+    objEl.style.left = visualX + 'px';
+    // Color indicates direction
+    objEl.style.background = v >= 0 ? '#8b3a0f' : '#2255aa';
+  }
+
+  // ---- Readouts & insight ----
+  function updateReadouts() {
+    readT.textContent = t.toFixed(1);
+    readV.textContent = v.toFixed(1);
+    readX.textContent = x.toFixed(1);
+    updateInsight();
+  }
+
+  function updateInsight() {
+    let msg = '';
+    const absA = Math.abs(a);
+
+    if (a === 0) {
+      if (v === 0) {
+        msg = 'Acceleration is zero and velocity is zero. The object is at rest; the v-t graph is a flat line on the axis.';
+      } else {
+        msg = `Acceleration is zero. Velocity stays constant at ${v.toFixed(1)} m/s. The v-t graph is a horizontal line; the object moves at steady speed.`;
+      }
+    } else if (a > 0 && v >= 0) {
+      msg = `Positive acceleration (${a} m/s&sup2;) is speeding the object up in the positive direction. Velocity increases by ${a} m/s every second; the v-t graph slopes upward.`;
+    } else if (a > 0 && v < 0) {
+      msg = `The object is moving in the negative direction but accelerating positively (${a} m/s&sup2;) -- it is slowing down. When velocity reaches zero it will reverse direction.`;
+    } else if (a < 0 && v > 0) {
+      msg = `Positive velocity but negative acceleration (${a} m/s&sup2;) -- the object is decelerating. When velocity reaches zero it will reverse direction.`;
+    } else if (a < 0 && v <= 0) {
+      msg = `Negative acceleration (${a} m/s&sup2;) is speeding the object up in the negative direction. The v-t graph slopes downward.`;
+    }
+
+    if (t > 0 && a !== 0) {
+      msg += ` The shaded area under the curve equals the displacement: ${x.toFixed(1)} m.`;
+    }
+
+    insight.innerHTML = msg || 'Press Play to begin.';
+  }
+
+  // ---- Simulation loop ----
+  function resetSim() {
+    cancelAnimationFrame(rafId);
+    running  = false;
+    t        = 0;
+    v        = v0;
+    x        = 0;
+    objPixel = trackEl.clientWidth / 2; // start in middle
+    graphPoints = [{ t: 0, v: v0 }];
+    btnPlay.textContent = 'Play';
+    updateObject();
+    updateReadouts();
+    drawGraph();
+    insight.textContent = 'Press Play to begin.';
+  }
+
+  let lastStamp = null;
+
+  function loop(stamp) {
+    if (!running) return;
+    if (lastStamp === null) lastStamp = stamp;
+    const elapsed = (stamp - lastStamp) / 1000; // real seconds
+    lastStamp = stamp;
+
+    // Advance physics (capped to avoid spiral of death)
+    const dt = Math.min(elapsed, 0.05);
+    t += dt;
+    v  = v0 + a * t;
+    x  = v0 * t + 0.5 * a * t * t;
+
+    // Move object (scale factor: 5 px per m/s)
+    objPixel += v * dt * 5;
+
+    graphPoints.push({ t, v });
+
+    updateObject();
+    updateReadouts();
+    drawGraph();
+
+    if (t >= T_MAX) {
+      t       = T_MAX;
+      v       = v0 + a * T_MAX;
+      x       = v0 * T_MAX + 0.5 * a * T_MAX * T_MAX;
+      running = false;
+      btnPlay.textContent = 'Play';
+      updateInsight();
+      return;
+    }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  btnPlay.addEventListener('click', () => {
+    if (running) {
+      // Pause
+      running = false;
+      cancelAnimationFrame(rafId);
+      btnPlay.textContent = 'Resume';
+      lastStamp = null;
+    } else {
+      if (t >= T_MAX) resetSim();
+      running = true;
+      btnPlay.textContent = 'Pause';
+      lastStamp = null;
+      rafId = requestAnimationFrame(loop);
+    }
+  });
+
+  btnReset.addEventListener('click', () => {
+    lastStamp = null;
+    resetSim();
+  });
+
+  // ---- Init ----
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    resetSim();
+  });
+
+  resizeCanvas();
+  resetSim();
+</script>
+</body>
+</html>

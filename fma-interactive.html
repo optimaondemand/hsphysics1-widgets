@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F = ma Interactive</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #f8fafc;
+      color: #1a1a1a;
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .widget-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .widget-header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1B2A4A;
+      margin-bottom: 4px;
+    }
+    .widget-header p {
+      font-size: 14px;
+      color: #555;
+    }
+    .controls {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-label {
+      font-size: 14px;
+      font-weight: 700;
+      width: 130px;
+      flex-shrink: 0;
+    }
+    .slider-label.force { color: #c0392b; }
+    .slider-label.mass  { color: #1E4D8C; }
+    input[type=range] {
+      flex: 1;
+      height: 6px;
+      cursor: pointer;
+      accent-color: #1B2A4A;
+    }
+    input[type=range].force-slider { accent-color: #c0392b; }
+    input[type=range].mass-slider  { accent-color: #1E4D8C; }
+    .slider-val {
+      font-size: 14px;
+      font-weight: 600;
+      width: 60px;
+      text-align: right;
+    }
+    .equation-display {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 14px 20px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .equation-display .eq-line {
+      font-size: 16px;
+      color: #444;
+      margin-bottom: 6px;
+    }
+    .equation-display .accel-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #2D6A2D;
+    }
+    .equation-display .accel-label {
+      font-size: 13px;
+      color: #2D6A2D;
+      margin-top: 2px;
+    }
+    .track-area {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .track-area h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 4px;
+      background: #eef2f7;
+    }
+    .reset-row {
+      text-align: center;
+    }
+    button#resetBtn {
+      background: #1B2A4A;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 28px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+    }
+    button#resetBtn:hover { background: #2E4272; }
+  </style>
+</head>
+<body>
+
+<div class="widget-header">
+  <h1>F = ma Interactive</h1>
+  <p>Change the force and mass to see how acceleration changes.</p>
+</div>
+
+<div class="controls">
+  <div class="slider-row">
+    <span class="slider-label force">Net Force (F)</span>
+    <input type="range" id="forceSlider" class="force-slider" min="-50" max="50" value="25" step="1">
+    <span class="slider-val" id="forceVal">25 N</span>
+  </div>
+  <div class="slider-row">
+    <span class="slider-label mass">Mass (m)</span>
+    <input type="range" id="massSlider" class="mass-slider" min="1" max="10" value="5" step="1">
+    <span class="slider-val" id="massVal">5 kg</span>
+  </div>
+</div>
+
+<div class="equation-display">
+  <div class="eq-line" id="eqLine">a = F / m = 25 / 5</div>
+  <div class="accel-value" id="accelVal">5.00</div>
+  <div class="accel-label">m/s² (acceleration)</div>
+</div>
+
+<div class="track-area">
+  <h3>Object Motion</h3>
+  <canvas id="trackCanvas" height="80"></canvas>
+</div>
+
+<div class="reset-row">
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+  const forceSlider = document.getElementById('forceSlider');
+  const massSlider  = document.getElementById('massSlider');
+  const forceVal    = document.getElementById('forceVal');
+  const massVal     = document.getElementById('massVal');
+  const eqLine      = document.getElementById('eqLine');
+  const accelVal    = document.getElementById('accelVal');
+  const canvas      = document.getElementById('trackCanvas');
+  const ctx         = canvas.getContext('2d');
+
+  let blockX = 0;
+  let velocity = 0; // px/s, accumulated over time so motion actually accelerates
+  let lastTime = null;
+  let animId = null;
+
+  function getAccel() {
+    return parseFloat(forceSlider.value) / parseFloat(massSlider.value);
+  }
+
+  function updateReadouts() {
+    const F = parseFloat(forceSlider.value);
+    const m = parseFloat(massSlider.value);
+    const a = F / m;
+    forceVal.textContent = F + ' N';
+    massVal.textContent  = m + ' kg';
+    eqLine.textContent   = 'a = F / m = ' + F + ' / ' + m;
+    accelVal.textContent = a.toFixed(2);
+  }
+
+  function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth - 40;
+  }
+
+  function positiveMod(n, m) {
+    return ((n % m) + m) % m;
+  }
+
+  function restartMotion() {
+    // Relaunch from rest at the new acceleration whenever F or m changes,
+    // so the v-t buildup for the new rate is visible from the start.
+    blockX = 0;
+    velocity = 0;
+    lastTime = null;
+  }
+
+  function drawFrame(timestamp) {
+    const W = canvas.width;
+    const H = canvas.height;
+    const a = getAccel();
+
+    if (lastTime === null) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    // Integrate real acceleration into velocity into position, instead of
+    // moving at a constant rate derived fresh from `a` every frame.
+    const PX_PER_MS2 = 9; // visual scale: pixels/s^2 per 1 m/s^2
+    velocity += a * PX_PER_MS2 * dt;
+    velocity = Math.max(-180, Math.min(180, velocity)); // keep on-screen speed sane
+    blockX += velocity * dt;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Track surface
+    ctx.fillStyle = '#d0d8e4';
+    ctx.fillRect(0, H - 18, W, 18);
+
+    // Tick marks
+    ctx.strokeStyle = '#b0bac8';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, H - 18);
+      ctx.lineTo(x, H - 10);
+      ctx.stroke();
+    }
+
+    // Block (wraps in whichever direction it's moving, including backward for a < 0)
+    const bw = 36, bh = 28;
+    const bx = positiveMod(blockX, W + bw) - bw;
+    const by = H - 18 - bh;
+
+    ctx.fillStyle = '#1B2A4A';
+    ctx.fillRect(bx, by, bw, bh);
+
+    // Arrow on block: points right for positive net force, left for negative,
+    // and is omitted for (near) zero net force.
+    if (Math.abs(a) > 0.05) {
+      const arrowLen = Math.min(20, 6 + Math.abs(a) * 1.4);
+      const dir = a > 0 ? 1 : -1;
+      const startX = dir > 0 ? bx + bw : bx;
+      ctx.strokeStyle = '#C9A84C';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(startX, by + bh / 2);
+      ctx.lineTo(startX + dir * arrowLen, by + bh / 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(startX + dir * arrowLen, by + bh / 2 - 5);
+      ctx.lineTo(startX + dir * arrowLen, by + bh / 2 + 5);
+      ctx.lineTo(startX + dir * (arrowLen + 7), by + bh / 2);
+      ctx.closePath();
+      ctx.fillStyle = '#C9A84C';
+      ctx.fill();
+    }
+
+    animId = requestAnimationFrame(drawFrame);
+  }
+
+  function startAnimation() {
+    if (animId) cancelAnimationFrame(animId);
+    lastTime = null;
+    animId = requestAnimationFrame(drawFrame);
+  }
+
+  forceSlider.addEventListener('input', () => { updateReadouts(); restartMotion(); });
+  massSlider.addEventListener('input',  () => { updateReadouts(); restartMotion(); });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    forceSlider.value = 25;
+    massSlider.value  = 5;
+    updateReadouts();
+    restartMotion();
+  });
+
+  window.addEventListener('resize', () => { resizeCanvas(); });
+
+  resizeCanvas();
+  updateReadouts();
+  startAnimation();
+</script>
+</body>
+</html>

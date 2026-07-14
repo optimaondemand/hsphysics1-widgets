@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Speed vs. Velocity</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f4f6f8;
+      color: #1a2530;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding-bottom: 36px;
+    }
+
+    header {
+      width: 100%;
+      background: #2d3b45;
+      color: #ffffff;
+      text-align: center;
+      padding: 18px 16px 14px;
+    }
+    header h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    header p {
+      font-size: 0.85rem;
+      opacity: 0.75;
+      margin-top: 4px;
+    }
+
+    .main-area {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      width: 100%;
+      max-width: 760px;
+      padding: 22px 16px 0;
+    }
+
+    /* LEFT: controls */
+    .controls {
+      flex: 1 1 240px;
+      min-width: 220px;
+      max-width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .ctrl-group {
+      background: #ffffff;
+      border: 1.5px solid #ccd4db;
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .ctrl-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #4a5a66;
+      margin-bottom: 8px;
+    }
+    .ctrl-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #1e4db5;
+      margin-bottom: 10px;
+      line-height: 1.2;
+    }
+    .ctrl-value.dir-val { color: #2d7a3f; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #3a6fd8;
+      cursor: pointer;
+    }
+    input[type="range"].dir-range { accent-color: #2d7a3f; }
+
+    .compass-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      background: #e8f4eb;
+      border: 1.5px solid #2d7a3f;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #1a5c28;
+      letter-spacing: 0.05em;
+    }
+
+    /* RIGHT: canvas */
+    .canvas-wrap {
+      flex: 1 1 300px;
+      max-width: 360px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid #ccd4db;
+    }
+
+    /* READOUT section */
+    .readout-section {
+      width: 100%;
+      max-width: 760px;
+      padding: 18px 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .readout-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .readout-card {
+      flex: 1 1 180px;
+      background: #ffffff;
+      border: 1.5px solid #ccd4db;
+      border-radius: 10px;
+      padding: 13px 16px;
+    }
+    .readout-card .r-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #7a8a96;
+      margin-bottom: 3px;
+    }
+    .readout-card .r-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #1e4db5;
+      line-height: 1.3;
+    }
+    .readout-card.velocity .r-value { color: #c06010; }
+    .readout-card.components .r-value {
+      font-size: 1.05rem;
+      color: #2d3b45;
+    }
+
+    .speed-note {
+      font-size: 0.8rem;
+      color: #4a6a80;
+      margin-top: 3px;
+    }
+    .speed-note em {
+      font-style: italic;
+    }
+
+    .btn-row {
+      margin-top: 18px;
+      text-align: center;
+    }
+    button.reset-btn {
+      background: #2d3b45;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 11px 32px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: background 0.18s;
+    }
+    button.reset-btn:hover { background: #3d5060; }
+    button.reset-btn:active { background: #1e2d37; }
+
+    .key-insight {
+      width: 100%;
+      max-width: 760px;
+      padding: 12px 20px 0;
+      font-size: 0.84rem;
+      color: #4a5a66;
+      line-height: 1.55;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Speed vs. Velocity</h1>
+  <p>Adjust speed and direction separately to see how they relate to the velocity vector</p>
+</header>
+
+<div class="main-area">
+  <!-- Controls -->
+  <div class="controls">
+    <div class="ctrl-group">
+      <label for="speedSlider">Speed</label>
+      <div class="ctrl-value" id="speedDisplay">12 m/s</div>
+      <input type="range" id="speedSlider" min="0" max="30" step="0.5" value="12">
+    </div>
+    <div class="ctrl-group">
+      <label for="dirSlider">Direction</label>
+      <div class="ctrl-value dir-val" id="dirDisplay">45&deg;</div>
+      <input type="range" class="dir-range" id="dirSlider" min="0" max="359" step="1" value="45">
+      <div><span class="compass-badge" id="compassBadge">NE</span></div>
+    </div>
+  </div>
+
+  <!-- Canvas visualization -->
+  <div class="canvas-wrap">
+    <canvas id="cvs" width="340" height="340"></canvas>
+  </div>
+</div>
+
+<!-- Readouts -->
+<div class="readout-section">
+  <div class="readout-row">
+    <div class="readout-card">
+      <div class="r-label">Speed (scalar)</div>
+      <div class="r-value" id="readSpeed">12 m/s</div>
+      <div class="speed-note"><em>Changes only when you move the Speed slider</em></div>
+    </div>
+    <div class="readout-card velocity">
+      <div class="r-label">Velocity (vector)</div>
+      <div class="r-value" id="readVelocity">12 m/s toward NE (45&deg;)</div>
+    </div>
+    <div class="readout-card components">
+      <div class="r-label">Components</div>
+      <div class="r-value" id="readComponents">vx = +8.5 m/s &nbsp;|&nbsp; vy = +8.5 m/s</div>
+    </div>
+  </div>
+</div>
+
+<p class="key-insight">
+  Notice: moving the Direction slider changes the velocity vector but leaves speed unchanged.
+  Speed is the magnitude only. Velocity is speed plus direction.
+</p>
+
+<div class="btn-row">
+  <button class="reset-btn" id="resetBtn">Reset</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- CANVAS ----
+  var canvas = document.getElementById("cvs");
+  var ctx = canvas.getContext("2d");
+  var CW = 340, CH = 340;
+  var cx = CW / 2, cy = CH / 2;
+  var MAX_ARROW_LEN = 130; // px at 30 m/s
+  var MAX_SPEED = 30;
+
+  // ---- STATE ----
+  var speed = 12;
+  var angleDeg = 45; // 0=East, 90=North (math convention)
+
+  // Animated arrow state
+  var animAngleDeg = 45;
+  var animSpeed = 12;
+  var animFrame = null;
+
+  // ---- COMPASS NAME ----
+  var compassNames = [
+    { lo: 337.5, hi: 360,   name: "East" },
+    { lo: 0,     hi: 22.5,  name: "East" },
+    { lo: 22.5,  hi: 67.5,  name: "NE" },
+    { lo: 67.5,  hi: 112.5, name: "North" },
+    { lo: 112.5, hi: 157.5, name: "NW" },
+    { lo: 157.5, hi: 202.5, name: "West" },
+    { lo: 202.5, hi: 247.5, name: "SW" },
+    { lo: 247.5, hi: 292.5, name: "South" },
+    { lo: 292.5, hi: 337.5, name: "SE" }
+  ];
+  function getCompass(deg) {
+    var d = ((deg % 360) + 360) % 360;
+    for (var i = 0; i < compassNames.length; i++) {
+      var entry = compassNames[i];
+      if (entry.lo <= entry.hi) {
+        if (d >= entry.lo && d < entry.hi) return entry.name;
+      }
+    }
+    return "East";
+  }
+
+  // ---- DRAW ----
+  function drawArrow(ax, ay, bx, by, color, lineW) {
+    var dx = bx - ax, dy = by - ay;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return;
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineW;
+    ctx.lineCap = "round";
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    // arrowhead
+    var angle = Math.atan2(dy, dx);
+    var hLen = 14, hWid = 0.42;
+    ctx.beginPath();
+    ctx.fillStyle = color;
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx - hLen * Math.cos(angle - hWid), by - hLen * Math.sin(angle - hWid));
+    ctx.lineTo(bx - hLen * Math.cos(angle + hWid), by - hLen * Math.sin(angle + hWid));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function draw(dispSpeed, dispAngle) {
+    ctx.clearRect(0, 0, CW, CH);
+
+    // Background
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Grid lines
+    ctx.strokeStyle = "#d8e0e8";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    for (var gx = 0; gx <= CW; gx += 34) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, CH); ctx.stroke();
+    }
+    for (var gy = 0; gy <= CH; gy += 34) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(CW, gy); ctx.stroke();
+    }
+
+    // Axes
+    ctx.strokeStyle = "#8a9dac";
+    ctx.lineWidth = 1.5;
+    // x-axis
+    ctx.beginPath(); ctx.moveTo(8, cy); ctx.lineTo(CW - 8, cy); ctx.stroke();
+    // y-axis
+    ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, CH - 8); ctx.stroke();
+
+    // Axis labels
+    ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#8a9dac";
+    ctx.textAlign = "center";
+    ctx.fillText("East (+x)", CW - 34, cy - 8);
+    ctx.fillText("North (+y)", cx, 18);
+    ctx.fillText("West", 26, cy + 16);
+    ctx.fillText("South", cx, CH - 8);
+
+    // Reference circle (dashed)
+    ctx.beginPath();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "#c0ccd6";
+    ctx.lineWidth = 1;
+    ctx.arc(cx, cy, MAX_ARROW_LEN, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Angle arc indicator (if speed > 0)
+    if (dispSpeed > 0.5) {
+      var radAng = dispAngle * Math.PI / 180;
+      // canvas: x right, y down; math: x right, y up -> invert y
+      var arcRadius = 36;
+      ctx.beginPath();
+      ctx.strokeStyle = "#2d7a3f";
+      ctx.lineWidth = 2;
+      // Draw arc from 0 (East) to the angle, going counterclockwise in canvas coords
+      ctx.arc(cx, cy, arcRadius, 0, -radAng, true);
+      ctx.stroke();
+
+      // Angle label
+      var labelAng = radAng / 2;
+      var lx = cx + (arcRadius + 14) * Math.cos(labelAng);
+      var ly = cy - (arcRadius + 14) * Math.sin(labelAng);
+      ctx.font = "bold 11px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#2d7a3f";
+      ctx.textAlign = "center";
+      ctx.fillText(Math.round(dispAngle) + "°", lx, ly);
+    }
+
+    // Velocity vector
+    if (dispSpeed > 0) {
+      var arrowLen = (dispSpeed / MAX_SPEED) * MAX_ARROW_LEN;
+      var radAng2 = dispAngle * Math.PI / 180;
+      var ex = cx + arrowLen * Math.cos(radAng2);
+      var ey = cy - arrowLen * Math.sin(radAng2); // invert y for screen
+
+      // x-component (dashed green)
+      ctx.setLineDash([5, 3]);
+      ctx.beginPath();
+      ctx.strokeStyle = "#2d7a3f";
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(ex, cy);
+      ctx.stroke();
+      // y-component (dashed green)
+      ctx.beginPath();
+      ctx.moveTo(ex, cy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Main velocity arrow (bold blue)
+      drawArrow(cx, cy, ex, ey, "#1e4db5", 4);
+
+      // Speed label on arrow
+      var midX = cx + (ex - cx) * 0.52;
+      var midY = cy + (ey - cy) * 0.52;
+      var perpAng = radAng2 + Math.PI / 2;
+      var offset = 16;
+      ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#1e4db5";
+      ctx.textAlign = "center";
+      ctx.fillText(dispSpeed.toFixed(1) + " m/s", midX + offset * Math.cos(perpAng), midY - offset * Math.sin(perpAng));
+    } else {
+      // dot at center
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e4db5";
+      ctx.fill();
+    }
+
+    // Center dot
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#2d3b45";
+    ctx.fill();
+  }
+
+  // ---- ANIMATION ----
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function lerpAngle(a, b, t) {
+    // shortest path around circle
+    var diff = b - a;
+    while (diff > 180) diff -= 360;
+    while (diff < -180) diff += 360;
+    return a + diff * t;
+  }
+
+  function animate() {
+    var LERP = 0.18;
+    animAngleDeg = lerpAngle(animAngleDeg, angleDeg, LERP);
+    animSpeed = lerp(animSpeed, speed, LERP);
+
+    var dAngle = Math.abs(lerpAngle(0, angleDeg - animAngleDeg, 1));
+    var dSpeed = Math.abs(speed - animSpeed);
+
+    draw(animSpeed, animAngleDeg);
+    updateReadouts(animSpeed, animAngleDeg);
+
+    if (dAngle > 0.3 || dSpeed > 0.1) {
+      animFrame = requestAnimationFrame(animate);
+    } else {
+      animAngleDeg = angleDeg;
+      animSpeed = speed;
+      draw(animSpeed, animAngleDeg);
+      updateReadouts(animSpeed, animAngleDeg);
+      animFrame = null;
+    }
+  }
+
+  function startAnim() {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    animFrame = requestAnimationFrame(animate);
+  }
+
+  // ---- READOUTS ----
+  function updateReadouts(s, deg) {
+    var compass = getCompass(deg);
+    var vx = s * Math.cos(deg * Math.PI / 180);
+    var vy = s * Math.sin(deg * Math.PI / 180);
+
+    document.getElementById("readSpeed").textContent = s.toFixed(1) + " m/s";
+
+    if (s < 0.05) {
+      document.getElementById("readVelocity").textContent = "0 m/s (no direction)";
+      document.getElementById("readComponents").textContent = "vx = 0.0 m/s  |  vy = 0.0 m/s";
+    } else {
+      document.getElementById("readVelocity").textContent =
+        s.toFixed(1) + " m/s toward " + compass + " (" + Math.round(deg) + "°)";
+      var vxStr = (vx >= 0 ? "+" : "") + vx.toFixed(1);
+      var vyStr = (vy >= 0 ? "+" : "") + vy.toFixed(1);
+      document.getElementById("readComponents").textContent =
+        "vx = " + vxStr + " m/s  |  vy = " + vyStr + " m/s";
+    }
+  }
+
+  // ---- SLIDERS ----
+  var speedSlider = document.getElementById("speedSlider");
+  var dirSlider = document.getElementById("dirSlider");
+
+  speedSlider.addEventListener("input", function () {
+    speed = parseFloat(speedSlider.value);
+    document.getElementById("speedDisplay").textContent = speed.toFixed(1) + " m/s";
+    startAnim();
+  });
+
+  dirSlider.addEventListener("input", function () {
+    angleDeg = parseInt(dirSlider.value, 10);
+    document.getElementById("dirDisplay").textContent = angleDeg + "°";
+    document.getElementById("compassBadge").textContent = getCompass(angleDeg);
+    startAnim();
+  });
+
+  // ---- RESET ----
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    speed = 12;
+    angleDeg = 45;
+    animSpeed = 12;
+    animAngleDeg = 45;
+    speedSlider.value = 12;
+    dirSlider.value = 45;
+    document.getElementById("speedDisplay").textContent = "12 m/s";
+    document.getElementById("dirDisplay").textContent = "45°";
+    document.getElementById("compassBadge").textContent = "NE";
+    if (animFrame) cancelAnimationFrame(animFrame);
+    animFrame = null;
+    draw(12, 45);
+    updateReadouts(12, 45);
+  });
+
+  // ---- INIT ----
+  draw(speed, angleDeg);
+  updateReadouts(speed, angleDeg);
+})();
+</script>
+</body>
+</html>

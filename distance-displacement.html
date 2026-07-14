@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Distance vs. Displacement</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f4f6f8;
+      color: #1a2530;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding-bottom: 32px;
+    }
+
+    header {
+      width: 100%;
+      background: #2d3b45;
+      color: #ffffff;
+      text-align: center;
+      padding: 18px 16px 14px;
+    }
+    header h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    header p {
+      font-size: 0.85rem;
+      opacity: 0.75;
+      margin-top: 4px;
+    }
+
+    .readouts {
+      display: flex;
+      gap: 16px;
+      margin: 22px 16px 8px;
+      width: 100%;
+      max-width: 620px;
+      flex-wrap: wrap;
+    }
+    .readout-box {
+      flex: 1 1 180px;
+      border-radius: 10px;
+      padding: 14px 18px;
+      text-align: center;
+    }
+    .readout-box.distance {
+      background: #e8f0fe;
+      border: 2.5px solid #3a6fd8;
+    }
+    .readout-box.displacement {
+      background: #fff3e0;
+      border: 2.5px solid #e07b20;
+    }
+    .readout-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 4px;
+    }
+    .readout-box.distance .readout-label { color: #3a6fd8; }
+    .readout-box.displacement .readout-label { color: #e07b20; }
+    .readout-value {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+    .readout-box.distance .readout-value { color: #1e4db5; }
+    .readout-box.displacement .readout-value { color: #c06010; }
+    .readout-unit {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      max-width: 620px;
+      padding: 0 16px;
+      margin-top: 10px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid #ccd4db;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active { cursor: grabbing; }
+
+    .caption {
+      width: 100%;
+      max-width: 620px;
+      padding: 10px 20px 0;
+      font-size: 0.85rem;
+      color: #4a5a66;
+      line-height: 1.55;
+      text-align: center;
+    }
+
+    .btn-row {
+      margin-top: 18px;
+    }
+    button.reset-btn {
+      background: #2d3b45;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 11px 32px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: background 0.18s;
+    }
+    button.reset-btn:hover { background: #3d5060; }
+    button.reset-btn:active { background: #1e2d37; }
+
+    .legend {
+      display: flex;
+      gap: 22px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: #4a5a66;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .legend-swatch {
+      width: 28px;
+      height: 4px;
+      border-radius: 2px;
+    }
+    .legend-swatch.path { background: #1e3a5f; }
+    .legend-swatch.displacement { background: #e07b20; border-top: 2px dashed #e07b20; height: 0; border-radius: 0; }
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #d63030;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Distance vs. Displacement</h1>
+  <p>Drag the dot along the path to see how they differ</p>
+</header>
+
+<div class="readouts">
+  <div class="readout-box distance">
+    <div class="readout-label">Distance</div>
+    <div class="readout-value" id="distVal">0.0</div>
+    <div class="readout-unit">meters (total path traveled)</div>
+  </div>
+  <div class="readout-box displacement">
+    <div class="readout-label">Displacement</div>
+    <div class="readout-value" id="dispVal">0.0</div>
+    <div class="readout-unit">meters (straight line from start)</div>
+  </div>
+</div>
+
+<div class="canvas-wrap">
+  <canvas id="cvs" width="600" height="380"></canvas>
+</div>
+
+<p class="caption">
+  Drag the red dot along the path. Distance counts every step you take.
+  Displacement counts only the straight-line gap from start to finish.
+</p>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-swatch path"></div> Path (distance)</div>
+  <div class="legend-item">
+    <svg width="28" height="10" style="display:inline-block;vertical-align:middle"><line x1="0" y1="5" x2="28" y2="5" stroke="#e07b20" stroke-width="2.5" stroke-dasharray="5,3"/></svg>
+    Displacement (straight line)
+  </div>
+  <div class="legend-item"><div class="legend-dot"></div> Your position</div>
+</div>
+
+<div class="btn-row">
+  <button class="reset-btn" id="resetBtn">Reset</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- CANVAS SETUP ----
+  var canvas = document.getElementById("cvs");
+  var ctx = canvas.getContext("2d");
+  var W = 600, H = 380;
+
+  // ---- PATH DEFINITION (canvas coords, then real-world meters) ----
+  // Waypoints in canvas coordinates (x, y). Scale: 1 canvas unit ~ 0.2 m
+  // Path zigzags so total distance >> straight-line displacement
+  var waypointsCanvas = [
+    { x: 60,  y: 200 },   // start: left-center
+    { x: 130, y: 280 },   // down-right
+    { x: 200, y: 170 },   // up-right
+    { x: 290, y: 310 },   // down-right (big dip)
+    { x: 380, y: 140 },   // up-right (big climb)
+    { x: 460, y: 260 },   // down-right
+    { x: 540, y: 160 }    // end: right side
+  ];
+
+  // Scale factor: canvas units to meters
+  // We want total arc ~ 85 m. Canvas arc computed below; scale derived from that.
+  var SCALE_M_PER_PX; // set after arc computation
+
+  // ---- SEGMENT DATA ----
+  var segments = []; // { x0,y0,x1,y1, len (px), cumDist (px) }
+  var totalArcPx = 0;
+
+  function buildSegments() {
+    segments = [];
+    totalArcPx = 0;
+    for (var i = 0; i < waypointsCanvas.length - 1; i++) {
+      var a = waypointsCanvas[i];
+      var b = waypointsCanvas[i + 1];
+      var dx = b.x - a.x;
+      var dy = b.y - a.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      segments.push({
+        x0: a.x, y0: a.y,
+        x1: b.x, y1: b.y,
+        len: len,
+        cumDist: totalArcPx   // cumulative BEFORE this segment
+      });
+      totalArcPx += len;
+    }
+    // Scale so total arc = 85 m
+    SCALE_M_PER_PX = 85 / totalArcPx;
+  }
+
+  // ---- STATE ----
+  var tParam = 0; // 0..1 along path
+
+  function paramToPos(t) {
+    // t in [0,1] -> {x, y, arcPx}
+    var target = t * totalArcPx;
+    var cum = 0;
+    for (var i = 0; i < segments.length; i++) {
+      var seg = segments[i];
+      if (cum + seg.len >= target || i === segments.length - 1) {
+        var frac = seg.len > 0 ? (target - cum) / seg.len : 0;
+        frac = Math.max(0, Math.min(1, frac));
+        return {
+          x: seg.x0 + frac * (seg.x1 - seg.x0),
+          y: seg.y0 + frac * (seg.y1 - seg.y0),
+          arcPx: target
+        };
+      }
+      cum += seg.len;
+    }
+    var last = waypointsCanvas[waypointsCanvas.length - 1];
+    return { x: last.x, y: last.y, arcPx: totalArcPx };
+  }
+
+  // ---- HIT TEST: nearest t on path to mouse ----
+  function nearestT(mx, my) {
+    var bestDist = Infinity, bestT = 0;
+    var cum = 0;
+    for (var i = 0; i < segments.length; i++) {
+      var seg = segments[i];
+      var dx = seg.x1 - seg.x0;
+      var dy = seg.y1 - seg.y0;
+      var lenSq = dx * dx + dy * dy;
+      var frac = 0;
+      if (lenSq > 0) {
+        frac = ((mx - seg.x0) * dx + (my - seg.y0) * dy) / lenSq;
+        frac = Math.max(0, Math.min(1, frac));
+      }
+      var px = seg.x0 + frac * dx;
+      var py = seg.y0 + frac * dy;
+      var d = Math.sqrt((mx - px) * (mx - px) + (my - py) * (my - py));
+      if (d < bestDist) {
+        bestDist = d;
+        bestT = (cum + frac * seg.len) / totalArcPx;
+      }
+      cum += seg.len;
+    }
+    return bestT;
+  }
+
+  // ---- DRAW ----
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Grid
+    ctx.strokeStyle = "#e8ecf0";
+    ctx.lineWidth = 1;
+    for (var gx = 0; gx <= W; gx += 50) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    for (var gy = 0; gy <= H; gy += 50) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+
+    // Full path
+    ctx.beginPath();
+    ctx.strokeStyle = "#1e3a5f";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.moveTo(waypointsCanvas[0].x, waypointsCanvas[0].y);
+    for (var i = 1; i < waypointsCanvas.length; i++) {
+      ctx.lineTo(waypointsCanvas[i].x, waypointsCanvas[i].y);
+    }
+    ctx.stroke();
+
+    // Start dot
+    var start = waypointsCanvas[0];
+    ctx.beginPath();
+    ctx.arc(start.x, start.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = "#3a6fd8";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // End dot (faint)
+    var end = waypointsCanvas[waypointsCanvas.length - 1];
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = "#aab8c4";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Labels
+    ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#3a6fd8";
+    ctx.fillText("START", start.x + 12, start.y - 10);
+    ctx.fillStyle = "#7a9aaa";
+    ctx.fillText("END", end.x + 12, end.y - 10);
+
+    // Current position
+    var pos = paramToPos(tParam);
+
+    // Displacement dashed line
+    if (tParam > 0.003) {
+      var dispPx = Math.sqrt(
+        (pos.x - start.x) * (pos.x - start.x) +
+        (pos.y - start.y) * (pos.y - start.y)
+      );
+
+      // Dashed orange line
+      ctx.setLineDash([7, 4]);
+      ctx.beginPath();
+      ctx.strokeStyle = "#e07b20";
+      ctx.lineWidth = 2.5;
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Arrowhead
+      if (dispPx > 18) {
+        var angle = Math.atan2(pos.y - start.y, pos.x - start.x);
+        var aLen = 11, aWid = 5;
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+        ctx.lineTo(
+          pos.x - aLen * Math.cos(angle - 0.35),
+          pos.y - aLen * Math.sin(angle - 0.35)
+        );
+        ctx.lineTo(
+          pos.x - aLen * Math.cos(angle + 0.35),
+          pos.y - aLen * Math.sin(angle + 0.35)
+        );
+        ctx.closePath();
+        ctx.fillStyle = "#e07b20";
+        ctx.fill();
+      }
+    }
+
+    // Traveled path highlight (blue)
+    ctx.beginPath();
+    ctx.strokeStyle = "#3a6fd8";
+    ctx.lineWidth = 4;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    var targetArc = tParam * totalArcPx;
+    var drawnArc = 0;
+    var started = false;
+    for (var i = 0; i < segments.length; i++) {
+      var seg = segments[i];
+      if (!started) {
+        ctx.moveTo(seg.x0, seg.y0);
+        started = true;
+      }
+      if (drawnArc + seg.len <= targetArc) {
+        ctx.lineTo(seg.x1, seg.y1);
+        drawnArc += seg.len;
+      } else {
+        var frac = seg.len > 0 ? (targetArc - drawnArc) / seg.len : 0;
+        ctx.lineTo(
+          seg.x0 + frac * (seg.x1 - seg.x0),
+          seg.y0 + frac * (seg.y1 - seg.y0)
+        );
+        break;
+      }
+    }
+    ctx.stroke();
+
+    // Moving dot
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "#d63030";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Readouts
+    var distM = pos.arcPx * SCALE_M_PER_PX;
+    var dispM = Math.sqrt(
+      (pos.x - start.x) * (pos.x - start.x) +
+      (pos.y - start.y) * (pos.y - start.y)
+    ) * SCALE_M_PER_PX;
+
+    document.getElementById("distVal").textContent = distM.toFixed(1);
+    document.getElementById("dispVal").textContent = dispM.toFixed(1);
+  }
+
+  // ---- INTERACTION ----
+  function canvasCoords(e) {
+    var rect = canvas.getBoundingClientRect();
+    var scaleX = W / rect.width;
+    var scaleY = H / rect.height;
+    var clientX, clientY;
+    if (e.touches) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = e.clientX;
+      clientY = e.clientY;
+    }
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  var dragging = false;
+
+  canvas.addEventListener("mousedown", function (e) {
+    dragging = true;
+    var c = canvasCoords(e);
+    tParam = nearestT(c.x, c.y);
+    draw();
+  });
+  canvas.addEventListener("mousemove", function (e) {
+    if (!dragging) return;
+    var c = canvasCoords(e);
+    tParam = nearestT(c.x, c.y);
+    draw();
+  });
+  window.addEventListener("mouseup", function () { dragging = false; });
+
+  canvas.addEventListener("touchstart", function (e) {
+    e.preventDefault();
+    dragging = true;
+    var c = canvasCoords(e);
+    tParam = nearestT(c.x, c.y);
+    draw();
+  }, { passive: false });
+  canvas.addEventListener("touchmove", function (e) {
+    e.preventDefault();
+    if (!dragging) return;
+    var c = canvasCoords(e);
+    tParam = nearestT(c.x, c.y);
+    draw();
+  }, { passive: false });
+  canvas.addEventListener("touchend", function () { dragging = false; });
+
+  // ---- RESET ----
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    tParam = 0;
+    draw();
+  });
+
+  // ---- INIT ----
+  buildSegments();
+  draw();
+})();
+</script>
+</body>
+</html>

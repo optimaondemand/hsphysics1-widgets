@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inclined Plane Force Decomposition</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f8fafc; color: #1a1a1a; padding: 16px; }
+
+    .widget-header { text-align: center; margin-bottom: 14px; }
+    .widget-header h1 { font-size: 20px; font-weight: 700; color: #1B2A4A; margin-bottom: 3px; }
+    .widget-header p { font-size: 13px; color: #555; }
+
+    .controls {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-label {
+      font-size: 13px;
+      font-weight: 700;
+      width: 140px;
+      flex-shrink: 0;
+    }
+    .slider-label.angle  { color: #1B2A4A; }
+    .slider-label.mass   { color: #1E4D8C; }
+    .slider-label.mu     { color: #7b3fa0; }
+    input[type=range] { flex: 1; height: 6px; cursor: pointer; }
+    input[type=range].angle-sl { accent-color: #1B2A4A; }
+    input[type=range].mass-sl  { accent-color: #1E4D8C; }
+    input[type=range].mu-sl    { accent-color: #7b3fa0; }
+    .slider-val { font-size: 13px; font-weight: 600; width: 60px; text-align: right; }
+
+    .canvas-panel {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    canvas { display: block; width: 100%; border-radius: 4px; }
+
+    .readout-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .readout-card {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .readout-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #666;
+      margin-bottom: 3px;
+    }
+    .readout-value { font-size: 17px; font-weight: 700; }
+    .readout-unit  { font-size: 11px; color: #888; margin-top: 2px; }
+    .rv-fg   { color: #c0392b; }
+    .rv-fn   { color: #1E4D8C; }
+    .rv-par  { color: #e05a2b; }
+    .rv-perp { color: #1E4D8C; }
+    .rv-ff   { color: #7b3fa0; }
+    .rv-a    { color: #2D6A2D; }
+
+    .verdict {
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .verdict.sliding   { background: #fdecea; color: #c0392b; border: 1px solid #c0392b; }
+    .verdict.balanced  { background: #e8f5e9; color: #2D6A2D; border: 1px solid #2D6A2D; }
+
+    .reset-row { text-align: center; }
+    button#resetBtn {
+      background: #1B2A4A; color: #fff; border: none;
+      border-radius: 6px; padding: 8px 24px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button#resetBtn:hover { background: #2E4272; }
+  </style>
+</head>
+<body>
+
+<div class="widget-header">
+  <h1>Inclined Plane Force Decomposition</h1>
+  <p>Adjust the angle, mass, and friction to see how forces change on a ramp.</p>
+</div>
+
+<div class="controls">
+  <div class="slider-row">
+    <span class="slider-label angle">Angle (θ)</span>
+    <input type="range" id="angleSlider" class="angle-sl" min="0" max="70" step="1" value="30">
+    <span class="slider-val" id="angleVal">30°</span>
+  </div>
+  <div class="slider-row">
+    <span class="slider-label mass">Mass (m)</span>
+    <input type="range" id="massSlider" class="mass-sl" min="1" max="20" step="1" value="5">
+    <span class="slider-val" id="massVal">5 kg</span>
+  </div>
+  <div class="slider-row">
+    <span class="slider-label mu">Static (μs)</span>
+    <input type="range" id="muSSlider" class="mu-sl" min="0" max="0.80" step="0.01" value="0.30">
+    <span class="slider-val" id="muSVal">0.30</span>
+  </div>
+  <div class="slider-row">
+    <span class="slider-label mu">Kinetic (μk)</span>
+    <input type="range" id="muKSlider" class="mu-sl" min="0" max="0.80" step="0.01" value="0.20">
+    <span class="slider-val" id="muKVal">0.20</span>
+  </div>
+</div>
+
+<div class="canvas-panel">
+  <canvas id="rampCanvas" height="230"></canvas>
+</div>
+
+<div class="readout-grid">
+  <div class="readout-card">
+    <div class="readout-title">Fg (gravity)</div>
+    <div class="readout-value rv-fg" id="fgVal">49.0</div>
+    <div class="readout-unit">N = mg</div>
+  </div>
+  <div class="readout-card">
+    <div class="readout-title">Fg_parallel</div>
+    <div class="readout-value rv-par" id="fparVal">24.5</div>
+    <div class="readout-unit">N = mg sinθ</div>
+  </div>
+  <div class="readout-card">
+    <div class="readout-title">FN (normal)</div>
+    <div class="readout-value rv-fn" id="fnVal">42.4</div>
+    <div class="readout-unit">N = mg cosθ</div>
+  </div>
+  <div class="readout-card">
+    <div class="readout-title">Ff (friction)</div>
+    <div class="readout-value rv-ff" id="ffVal">8.5</div>
+    <div class="readout-unit" id="ffUnit">N = μs × FN</div>
+  </div>
+  <div class="readout-card">
+    <div class="readout-title">Fnet (along ramp)</div>
+    <div class="readout-value rv-a" id="fnetVal">16.0</div>
+    <div class="readout-unit">N = Fg_par - Ff</div>
+  </div>
+  <div class="readout-card">
+    <div class="readout-title">Acceleration</div>
+    <div class="readout-value rv-a" id="accelVal">3.20</div>
+    <div class="readout-unit">m/s² down ramp</div>
+  </div>
+</div>
+
+<div class="verdict" id="verdict">Loading...</div>
+
+<div class="reset-row">
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+  const G = 9.8;
+  const canvas  = document.getElementById('rampCanvas');
+  const ctx     = canvas.getContext('2d');
+
+  function resizeCanvas() {
+    canvas.width = canvas.parentElement.clientWidth - 24;
+  }
+
+  function getValues() {
+    const deg = parseFloat(document.getElementById('angleSlider').value);
+    const m   = parseFloat(document.getElementById('massSlider').value);
+    const muS = parseFloat(document.getElementById('muSSlider').value);
+    const muK = parseFloat(document.getElementById('muKSlider').value);
+    const rad = deg * Math.PI / 180;
+    const Fg  = m * G;
+    const FN  = Fg * Math.cos(rad);
+    const Fpar = Fg * Math.sin(rad);
+
+    // An object at rest stays at rest as long as static friction can match Fpar,
+    // up to its maximum (muS * FN). Only once that limit is exceeded does the
+    // object slide and switch to kinetic friction (muK * FN).
+    const FsMax = muS * FN;
+    const isSliding = Fpar > FsMax;
+
+    let Ff, Fnet, a;
+    if (isSliding) {
+      Ff = muK * FN;
+      Fnet = Fpar - Ff;
+      a = Fnet / m;
+    } else {
+      Ff = Fpar; // static friction adjusts to exactly balance Fpar
+      Fnet = 0;
+      a = 0;
+    }
+    return { deg, rad, m, muS, muK, Fg, FN, Fpar, FsMax, Ff, Fnet, a, isSliding };
+  }
+
+  function drawRamp() {
+    const { deg, rad, Fg, FN, Fpar, Ff, isSliding } = getValues();
+    const W = canvas.width, H = canvas.height;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // --- Ramp geometry ---
+    const rampLen = Math.min(W * 0.62, 320);
+    const baseX = W * 0.08, baseY = H - 38;
+    const topX  = baseX + rampLen * Math.cos(rad);
+    const topY  = baseY - rampLen * Math.sin(rad);
+
+    // Ground
+    ctx.strokeStyle = '#b0bac8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(baseX - 10, baseY); ctx.lineTo(topX + 10, baseY); ctx.stroke();
+
+    // Ramp fill
+    ctx.fillStyle = '#d8e8f0';
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.lineTo(topX, topY);
+    ctx.lineTo(topX, baseY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#1B2A4A'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY); ctx.lineTo(topX, topY); ctx.stroke();
+
+    // Angle arc
+    if (deg > 2) {
+      ctx.strokeStyle = '#1B2A4A'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(baseX, baseY, 32, -rad, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#1B2A4A';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(deg + '°', baseX + 36, baseY - 8);
+    }
+
+    // Block position: 55% up the ramp
+    const t   = 0.55;
+    const bw  = 30, bh = 24;
+    const bcx = baseX + rampLen * t * Math.cos(rad);
+    const bcy = baseY - rampLen * t * Math.sin(rad);
+
+    // Draw block (rotated)
+    ctx.save();
+    ctx.translate(bcx, bcy);
+    ctx.rotate(-rad);
+    ctx.fillStyle = '#1B2A4A';
+    ctx.fillRect(-bw / 2, -bh, bw, bh);
+    ctx.restore();
+
+    // --- Arrow helpers ---
+    const SCALE = 1.4;
+    function arrow(ox, oy, dx, dy, color, lbl, lblOff) {
+      const len = Math.sqrt(dx*dx + dy*dy);
+      if (len < 1) return;
+      const ex = ox + dx, ey = oy + dy;
+      const angle = Math.atan2(dy, dx);
+      const hl = 10;
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(ex - hl * Math.cos(angle - 0.35), ey - hl * Math.sin(angle - 0.35));
+      ctx.lineTo(ex, ey);
+      ctx.lineTo(ex - hl * Math.cos(angle + 0.35), ey - hl * Math.sin(angle + 0.35));
+      ctx.stroke();
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lbl, ex + (lblOff ? lblOff[0] : 0), ey + (lblOff ? lblOff[1] : -8));
+    }
+
+    // Surface attach points
+    const surfOffX = -Math.sin(rad) * (bh / 2);
+    const surfOffY = -Math.cos(rad) * (bh / 2);
+    const sideOffX =  Math.cos(rad) * (bw / 2);
+    const sideOffY = -Math.sin(rad) * (bw / 2);
+
+    // Fg (straight down from block center)
+    const fgPx = Fg * SCALE * 0.6;
+    arrow(bcx, bcy - bh / 2, 0, fgPx, '#c0392b', 'Fg', [14, 6]);
+
+    // FN (perpendicular to ramp, outward)
+    const fnPx = FN * SCALE * 0.6;
+    const fnDX = -Math.sin(rad) * fnPx;
+    const fnDY = -Math.cos(rad) * fnPx;
+    arrow(bcx + surfOffX, bcy + surfOffY, fnDX, fnDY, '#1E4D8C', 'FN', [-16, -4]);
+
+    // Fg_parallel dashed (down the ramp)
+    const fparPx = Fpar * SCALE * 0.6;
+    const fparDX = Math.cos(rad) * fparPx;
+    const fparDY = Math.sin(rad) * fparPx;
+    ctx.setLineDash([5, 3]);
+    arrow(bcx + sideOffX, bcy + sideOffY, fparDX, fparDY, '#e05a2b', 'Fg_par', [0, 14]);
+    ctx.setLineDash([]);
+
+    // Ff (up the ramp, if present)
+    if (Ff > 0.5) {
+      const ffPx = Ff * SCALE * 0.6;
+      const ffDX = -Math.cos(rad) * ffPx;
+      const ffDY = -Math.sin(rad) * ffPx;
+      arrow(bcx - sideOffX, bcy - sideOffY, ffDX, ffDY, '#7b3fa0', isSliding ? 'Ff (kinetic)' : 'Ff (static)', [0, -10]);
+    }
+
+    // Decomposition triangle inset (top-right corner)
+    const tx = W - 110, ty = 20, tl = 80;
+    const thx = tl * Math.cos(rad), thy = tl * Math.sin(rad);
+    ctx.strokeStyle = '#666'; ctx.lineWidth = 1;
+    // Fg down
+    ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, ty + tl); ctx.stroke();
+    // Fg_perp horizontal
+    ctx.strokeStyle = '#1E4D8C'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + thx, ty + thy); ctx.stroke();
+    // Fg_par along ramp
+    ctx.strokeStyle = '#e05a2b'; ctx.lineWidth = 1.5; ctx.setLineDash([3,2]);
+    ctx.beginPath(); ctx.moveTo(tx + thx, ty + thy); ctx.lineTo(tx, ty + tl); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Fg', tx + 3, ty + tl / 2 - 3);
+    ctx.fillText('FN', tx + thx / 2 + 2, ty + thy / 2 - 4);
+    ctx.fillText('Fg_par', tx + thx / 2 + 4, ty + (tl + thy) / 2 + 10);
+  }
+
+  function updateReadouts() {
+    const { deg, m, muS, muK, Fg, FN, Fpar, FsMax, Ff, Fnet, a, isSliding } = getValues();
+    document.getElementById('angleVal').textContent = deg + '°';
+    document.getElementById('massVal').textContent  = m + ' kg';
+    document.getElementById('muSVal').textContent   = muS.toFixed(2);
+    document.getElementById('muKVal').textContent   = muK.toFixed(2);
+    document.getElementById('fgVal').textContent    = Fg.toFixed(1);
+    document.getElementById('fnVal').textContent    = FN.toFixed(1);
+    document.getElementById('fparVal').textContent  = Fpar.toFixed(1);
+    document.getElementById('ffVal').textContent    = Ff.toFixed(1);
+    document.getElementById('ffUnit').textContent   = isSliding ? 'N = μk × FN (kinetic)' : 'N = static, balances Fg_par';
+    document.getElementById('fnetVal').textContent  = Math.abs(Fnet).toFixed(1);
+    document.getElementById('accelVal').textContent = Math.abs(a).toFixed(2);
+
+    const v = document.getElementById('verdict');
+    if (isSliding) {
+      v.textContent = `Object SLIDES DOWN the ramp: Fg_parallel (${Fpar.toFixed(1)} N) exceeds maximum static friction (${FsMax.toFixed(1)} N), so kinetic friction takes over and Fnet is down the ramp.`;
+      v.className = 'verdict sliding';
+    } else {
+      v.textContent = `Object stays PUT: static friction adjusts to exactly balance Fg_parallel (${Fpar.toFixed(1)} N), which is within its maximum of ${FsMax.toFixed(1)} N. Fnet = 0.`;
+      v.className = 'verdict balanced';
+    }
+  }
+
+  function update() { drawRamp(); updateReadouts(); }
+
+  ['angleSlider','massSlider','muSSlider','muKSlider'].forEach(id => {
+    document.getElementById(id).addEventListener('input', update);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    document.getElementById('angleSlider').value = 30;
+    document.getElementById('massSlider').value  = 5;
+    document.getElementById('muSSlider').value   = 0.30;
+    document.getElementById('muKSlider').value   = 0.20;
+    update();
+  });
+
+  window.addEventListener('resize', () => { resizeCanvas(); drawRamp(); });
+
+  resizeCanvas();
+  update();
+</script>
+</body>
+</html>

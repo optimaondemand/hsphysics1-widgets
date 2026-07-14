@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinematic Equation Solver</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Georgia, 'Times New Roman', serif;
+      background: #f5f0e8;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 0.92rem;
+      text-align: center;
+      color: #555;
+      margin-bottom: 20px;
+      font-style: italic;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #d0c8b8;
+      border-radius: 8px;
+      padding: 20px 24px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: bold;
+      margin-bottom: 14px;
+      color: #2c2c2c;
+      border-bottom: 1px solid #e5ddd0;
+      padding-bottom: 6px;
+    }
+
+    /* Variable entry grid */
+    .var-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .var-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .var-cell label {
+      font-size: 0.88rem;
+      color: #444;
+      font-weight: bold;
+    }
+
+    .var-cell label .sym {
+      color: #8b3a0f;
+      font-style: italic;
+    }
+
+    .var-cell label .units {
+      color: #888;
+      font-weight: normal;
+      font-size: 0.82rem;
+    }
+
+    .var-cell input[type="number"] {
+      padding: 7px 10px;
+      font-size: 1rem;
+      font-family: 'Courier New', monospace;
+      border: 1px solid #c8bea8;
+      border-radius: 5px;
+      background: #fdfaf5;
+      color: #1a1a1a;
+      width: 100%;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .var-cell input[type="number"]:focus {
+      outline: none;
+      border-color: #8b3a0f;
+      background: #fff;
+    }
+
+    .var-cell input.solved {
+      background: #f0ebe0;
+      border-color: #8b3a0f;
+      color: #8b3a0f;
+      font-weight: bold;
+    }
+
+    .var-cell input.known {
+      background: #e8f0e8;
+      border-color: #4a7c4a;
+    }
+
+    .clear-var {
+      background: none;
+      border: none;
+      color: #aaa;
+      cursor: pointer;
+      font-size: 0.78rem;
+      text-align: left;
+      padding: 0;
+      font-family: Georgia, serif;
+    }
+
+    .clear-var:hover { color: #8b3a0f; }
+
+    /* Instruction count */
+    #known-count {
+      font-size: 0.88rem;
+      color: #555;
+      margin-top: 10px;
+      min-height: 1.4em;
+    }
+
+    #known-count.ok   { color: #2e6b2e; font-weight: bold; }
+    #known-count.warn { color: #8b3a0f; font-weight: bold; }
+
+    /* Solve button */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    button {
+      padding: 9px 22px;
+      font-size: 0.92rem;
+      font-family: Georgia, serif;
+      border: 1px solid #8b3a0f;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #btn-solve {
+      background: #8b3a0f;
+      color: #fff;
+    }
+
+    #btn-solve:hover  { background: #6e2d0a; }
+    #btn-solve:disabled { background: #c0a898; border-color: #c0a898; cursor: default; }
+
+    #btn-reset {
+      background: #fff;
+      color: #8b3a0f;
+    }
+
+    #btn-reset:hover { background: #f5ede6; }
+
+    /* Results */
+    #results-card { display: none; }
+
+    .result-header {
+      font-size: 0.92rem;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    .equation-used {
+      background: #f0ebe0;
+      border: 1px solid #d0c8b8;
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-bottom: 12px;
+    }
+
+    .equation-used .eq-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    .equation-used .eq-formula {
+      font-size: 1.15rem;
+      font-style: italic;
+      color: #1a1a1a;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+
+    .equation-used .eq-name {
+      font-size: 0.82rem;
+      color: #666;
+      margin-top: 4px;
+    }
+
+    .solved-values {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .solved-box {
+      background: #f0ebe0;
+      border: 1px solid #8b3a0f;
+      border-radius: 6px;
+      padding: 10px 14px;
+      text-align: center;
+    }
+
+    .solved-box .s-label {
+      font-size: 0.78rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .solved-box .s-value {
+      font-size: 1.3rem;
+      font-weight: bold;
+      color: #8b3a0f;
+      font-family: 'Courier New', monospace;
+    }
+
+    .solved-box .s-unit {
+      font-size: 0.75rem;
+      color: #888;
+    }
+
+    /* Step-by-step */
+    .steps {
+      background: #fdfaf5;
+      border: 1px solid #d0c8b8;
+      border-radius: 6px;
+      padding: 14px 18px;
+      font-size: 0.91rem;
+      line-height: 1.7;
+    }
+
+    .steps ol {
+      padding-left: 20px;
+    }
+
+    .steps ol li {
+      margin-bottom: 6px;
+    }
+
+    .steps code {
+      font-family: 'Courier New', monospace;
+      background: #ede8dc;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 0.9em;
+    }
+
+    /* Error */
+    #error-msg {
+      display: none;
+      background: #fde8e0;
+      border: 1px solid #c0502a;
+      border-radius: 6px;
+      padding: 12px 16px;
+      color: #7a2a10;
+      font-size: 0.91rem;
+      margin-top: 12px;
+    }
+
+    /* Reference card */
+    .eq-reference {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .eq-ref-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 8px 10px;
+      border: 1px solid #e0d8cc;
+      border-radius: 5px;
+      background: #fdfaf5;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+      flex-wrap: wrap;
+    }
+
+    .eq-ref-row:hover { background: #f0ebe0; border-color: #c0a898; }
+
+    .eq-ref-row.active { background: #f0ebe0; border-color: #8b3a0f; }
+
+    .eq-ref-num {
+      font-size: 0.78rem;
+      color: #888;
+      min-width: 18px;
+    }
+
+    .eq-ref-formula {
+      font-style: italic;
+      font-size: 1rem;
+      color: #1a1a1a;
+      flex: 1;
+    }
+
+    .eq-ref-missing {
+      font-size: 0.8rem;
+      color: #888;
+    }
+
+    .hint-text {
+      font-size: 0.82rem;
+      color: #666;
+      margin-top: 8px;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Kinematic Equation Solver</h1>
+  <p class="subtitle">Enter any 3 of the 5 variables; the widget picks the right equation and solves for the other 2.</p>
+
+  <div class="card">
+    <h2>Enter Known Variables</h2>
+    <div class="var-grid">
+
+      <div class="var-cell">
+        <label><span class="sym">d</span> &nbsp; displacement <span class="units">(m)</span></label>
+        <input type="number" id="var-d" placeholder="leave blank if unknown" step="any" />
+        <button class="clear-var" data-var="d">clear</button>
+      </div>
+
+      <div class="var-cell">
+        <label><span class="sym">v<sub>0</sub></span> &nbsp; initial velocity <span class="units">(m/s)</span></label>
+        <input type="number" id="var-v0" placeholder="leave blank if unknown" step="any" />
+        <button class="clear-var" data-var="v0">clear</button>
+      </div>
+
+      <div class="var-cell">
+        <label><span class="sym">v<sub>f</sub></span> &nbsp; final velocity <span class="units">(m/s)</span></label>
+        <input type="number" id="var-vf" placeholder="leave blank if unknown" step="any" />
+        <button class="clear-var" data-var="vf">clear</button>
+      </div>
+
+      <div class="var-cell">
+        <label><span class="sym">a</span> &nbsp; acceleration <span class="units">(m/s&sup2;)</span></label>
+        <input type="number" id="var-a" placeholder="leave blank if unknown" step="any" />
+        <button class="clear-var" data-var="a">clear</button>
+      </div>
+
+      <div class="var-cell">
+        <label><span class="sym">t</span> &nbsp; time <span class="units">(s)</span></label>
+        <input type="number" id="var-t" placeholder="leave blank if unknown" step="any" />
+        <button class="clear-var" data-var="t">clear</button>
+      </div>
+
+    </div>
+
+    <p id="known-count">Fill in 3 variables to enable Solve.</p>
+
+    <div id="error-msg"></div>
+
+    <div class="btn-row">
+      <button id="btn-solve" disabled>Solve</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="card" id="results-card">
+    <h2>Solution</h2>
+    <p class="result-header" id="result-header"></p>
+
+    <div class="equation-used" id="equation-used">
+      <div class="eq-label">Equation used</div>
+      <div class="eq-formula" id="eq-formula"></div>
+      <div class="eq-name" id="eq-name"></div>
+    </div>
+
+    <div class="solved-values" id="solved-values"></div>
+
+    <div class="steps" id="steps-box"></div>
+  </div>
+
+  <div class="card">
+    <h2>The Four Kinematic Equations</h2>
+    <div class="eq-reference" id="eq-reference"></div>
+    <p class="hint-text">The variable each equation <em>lacks</em> tells you when to use it. Click any row to pre-fill examples.</p>
+  </div>
+
+<script>
+  // ---- Kinematic equations ----
+  // Each equation: { id, formula (display), name, missing (variable not in it),
+  //   requiredVars (minimum set to use), solve(known) -> {solved vars} }
+  // Variables: d, v0, vf, a, t
+
+  const EQUATIONS = [
+    {
+      id: 1,
+      formula: 'vₙ = v₀ + at',
+      name: 'Velocity-time relationship (no displacement)',
+      missing: 'd',
+      requiredVars: ['v0', 'vf', 'a', 't'], // need 3 of these 4
+      solve(k) {
+        const results = {};
+        if (has(k, 'v0') && has(k, 'a') && has(k, 't'))  results.vf = k.v0 + k.a * k.t;
+        if (has(k, 'vf') && has(k, 'a') && has(k, 't'))  results.v0 = k.vf - k.a * k.t;
+        if (has(k, 'v0') && has(k, 'vf') && has(k, 't')) results.a  = (k.vf - k.v0) / k.t;
+        if (has(k, 'v0') && has(k, 'vf') && has(k, 'a')) results.t  = (k.vf - k.v0) / k.a;
+        return results;
+      },
+      steps(k, sol) {
+        if (has(sol, 'vf')) return [
+          `Start with: <code>vₙ = v₀ + at</code>`,
+          `Substitute: <code>vₙ = ${fmt(k.v0)} + (${fmt(k.a)})(${fmt(k.t)})</code>`,
+          `<code>vₙ = ${fmt(k.v0)} + ${fmt(k.a * k.t)} = ${fmt(sol.vf)} m/s</code>`,
+        ];
+        if (has(sol, 'v0')) return [
+          `Rearrange: <code>v₀ = vₙ - at</code>`,
+          `Substitute: <code>v₀ = ${fmt(k.vf)} - (${fmt(k.a)})(${fmt(k.t)})</code>`,
+          `<code>v₀ = ${fmt(sol.v0)} m/s</code>`,
+        ];
+        if (has(sol, 'a')) return [
+          `Rearrange: <code>a = (vₙ - v₀) / t</code>`,
+          `Substitute: <code>a = (${fmt(k.vf)} - ${fmt(k.v0)}) / ${fmt(k.t)}</code>`,
+          `<code>a = ${fmt(sol.a)} m/s²</code>`,
+        ];
+        if (has(sol, 't')) return [
+          `Rearrange: <code>t = (vₙ - v₀) / a</code>`,
+          `Substitute: <code>t = (${fmt(k.vf)} - ${fmt(k.v0)}) / ${fmt(k.a)}</code>`,
+          `<code>t = ${fmt(sol.t)} s</code>`,
+        ];
+        return [];
+      },
+    },
+    {
+      id: 2,
+      formula: 'd = v₀t + ½ at²',
+      name: 'Displacement from initial velocity and acceleration (no final velocity)',
+      missing: 'vf',
+      requiredVars: ['d', 'v0', 'a', 't'],
+      solve(k) {
+        const results = {};
+        if (has(k, 'v0') && has(k, 'a') && has(k, 't'))  results.d  = k.v0 * k.t + 0.5 * k.a * k.t * k.t;
+        if (has(k, 'd')  && has(k, 'a') && has(k, 't'))  results.v0 = (k.d - 0.5 * k.a * k.t * k.t) / k.t;
+        if (has(k, 'd')  && has(k, 'v0') && has(k, 't')) results.a  = 2 * (k.d - k.v0 * k.t) / (k.t * k.t);
+        if (has(k, 'd')  && has(k, 'v0') && has(k, 'a')) {
+          if (Math.abs(k.a) < 1e-12) {
+            // a = 0: linear case, d = v0 t
+            if (Math.abs(k.v0) > 1e-12) {
+              const tLin = k.d / k.v0;
+              if (tLin >= -1e-9) results.t = Math.max(tLin, 0);
+            }
+          } else {
+            // quadratic in t: 0.5*a*t^2 + v0*t - d = 0
+            const disc = k.v0 * k.v0 + 2 * k.a * k.d;
+            if (disc < 0) return {}; // no real solution
+            const sq = Math.sqrt(disc);
+            const roots = [(-k.v0 + sq) / k.a, (-k.v0 - sq) / k.a]
+              .map(x => (Math.abs(x) < 1e-9 ? 0 : x))
+              .filter(x => x >= -1e-9)
+              .sort((a, b) => a - b);
+            const uniqueRoots = roots.filter((x, i) => i === 0 || Math.abs(x - roots[i - 1]) > 1e-9);
+            if (uniqueRoots.length === 1) results.t = uniqueRoots[0];
+            else if (uniqueRoots.length > 1) results.t = uniqueRoots;
+          }
+        }
+        return results;
+      },
+      steps(k, sol) {
+        if (has(sol, 'd')) return [
+          `Start with: <code>d = v₀t + ½at²</code>`,
+          `Substitute: <code>d = (${fmt(k.v0)})(${fmt(k.t)}) + ½(${fmt(k.a)})(${fmt(k.t)})²</code>`,
+          `<code>d = ${fmt(k.v0 * k.t)} + ${fmt(0.5 * k.a * k.t * k.t)} = ${fmt(sol.d)} m</code>`,
+        ];
+        if (has(sol, 'v0')) return [
+          `Rearrange: <code>v₀ = (d - ½at²) / t</code>`,
+          `Substitute: <code>v₀ = (${fmt(k.d)} - ½(${fmt(k.a)})(${fmt(k.t)})²) / ${fmt(k.t)}</code>`,
+          `<code>v₀ = ${fmt(sol.v0)} m/s</code>`,
+        ];
+        if (has(sol, 'a')) return [
+          `Rearrange: <code>a = 2(d - v₀t) / t²</code>`,
+          `Substitute: <code>a = 2(${fmt(k.d)} - (${fmt(k.v0)})(${fmt(k.t)})) / (${fmt(k.t)})²</code>`,
+          `<code>a = ${fmt(sol.a)} m/s²</code>`,
+        ];
+        if (has(sol, 't')) {
+          if (Array.isArray(sol.t)) return [
+            `Using the quadratic formula on: <code>½at² + v₀t - d = 0</code>`,
+            `<code>t = (-v₀ ± √(v₀² + 2ad)) / a</code>`,
+            `Both roots are physically valid times: <code>t = ${fmt(sol.t)} s</code>. Use the situation (for example, whether the object returns to the same position later) to decide which applies, or report both.`,
+          ];
+          return [
+            `Using the quadratic formula on: <code>½at² + v₀t - d = 0</code>`,
+            `<code>t = (-v₀ ± √(v₀² + 2ad)) / a</code>`,
+            `<code>t = ${fmt(sol.t)} s</code> (the other root was negative and was discarded)`,
+          ];
+        }
+        return [];
+      },
+    },
+    {
+      id: 3,
+      formula: 'vₙ² = v₀² + 2ad',
+      name: 'Velocity-displacement relationship (no time)',
+      missing: 't',
+      requiredVars: ['d', 'v0', 'vf', 'a'],
+      solve(k) {
+        const results = {};
+        if (has(k, 'v0') && has(k, 'a') && has(k, 'd')) {
+          const v2 = k.v0 * k.v0 + 2 * k.a * k.d;
+          if (v2 >= 0) {
+            const mag = Math.sqrt(v2);
+            results.vf = mag < 1e-9 ? 0 : [mag, -mag];
+          }
+        }
+        if (has(k, 'vf') && has(k, 'a') && has(k, 'd')) {
+          const v2 = k.vf * k.vf - 2 * k.a * k.d;
+          if (v2 >= 0) {
+            const mag = Math.sqrt(v2);
+            results.v0 = mag < 1e-9 ? 0 : [mag, -mag];
+          }
+        }
+        if (has(k, 'v0') && has(k, 'vf') && has(k, 'd')) results.a = (k.vf * k.vf - k.v0 * k.v0) / (2 * k.d);
+        if (has(k, 'v0') && has(k, 'vf') && has(k, 'a')) results.d = (k.vf * k.vf - k.v0 * k.v0) / (2 * k.a);
+        return results;
+      },
+      steps(k, sol) {
+        if (has(sol, 'vf')) {
+          if (Array.isArray(sol.vf)) return [
+            `Start with: <code>vₙ² = v₀² + 2ad</code>`,
+            `Substitute: <code>vₙ² = (${fmt(k.v0)})² + 2(${fmt(k.a)})(${fmt(k.d)})</code>`,
+            `<code>vₙ² = ${fmt(k.v0*k.v0+2*k.a*k.d)}</code>, so <code>vₙ = &plusmn;${fmt(Math.abs(sol.vf[0]))} m/s</code>. The sign depends on whether the object is still moving in its original direction (+) or has reversed (&minus;); this equation alone can't tell you which.`,
+          ];
+          return [
+            `Start with: <code>vₙ² = v₀² + 2ad</code>`,
+            `Substitute: <code>vₙ² = (${fmt(k.v0)})² + 2(${fmt(k.a)})(${fmt(k.d)})</code>`,
+            `<code>vₙ² = ${fmt(k.v0*k.v0)} + ${fmt(2*k.a*k.d)} = ${fmt(k.v0*k.v0+2*k.a*k.d)}</code>`,
+            `<code>vₙ = √${fmt(k.v0*k.v0+2*k.a*k.d)} = ${fmt(sol.vf)} m/s</code>`,
+          ];
+        }
+        if (has(sol, 'a')) return [
+          `Rearrange: <code>a = (vₙ² - v₀²) / (2d)</code>`,
+          `Substitute: <code>a = ((${fmt(k.vf)})² - (${fmt(k.v0)})²) / (2 × ${fmt(k.d)})</code>`,
+          `<code>a = (${fmt(k.vf*k.vf)} - ${fmt(k.v0*k.v0)}) / ${fmt(2*k.d)} = ${fmt(sol.a)} m/s²</code>`,
+        ];
+        if (has(sol, 'd')) return [
+          `Rearrange: <code>d = (vₙ² - v₀²) / (2a)</code>`,
+          `Substitute: <code>d = ((${fmt(k.vf)})² - (${fmt(k.v0)})²) / (2 × ${fmt(k.a)})</code>`,
+          `<code>d = ${fmt(sol.d)} m</code>`,
+        ];
+        if (has(sol, 'v0')) {
+          if (Array.isArray(sol.v0)) return [
+            `Rearrange: <code>v₀² = vₙ² - 2ad</code>`,
+            `Substitute: <code>v₀² = (${fmt(k.vf)})² - 2(${fmt(k.a)})(${fmt(k.d)})</code>`,
+            `<code>v₀ = &plusmn;${fmt(Math.abs(sol.v0[0]))} m/s</code>. The sign depends on the object's original direction of motion; this equation alone can't tell you which.`,
+          ];
+          return [
+            `Rearrange: <code>v₀² = vₙ² - 2ad</code>`,
+            `Substitute: <code>v₀² = (${fmt(k.vf)})² - 2(${fmt(k.a)})(${fmt(k.d)})</code>`,
+            `<code>v₀ = ${fmt(sol.v0)} m/s</code>`,
+          ];
+        }
+        return [];
+      },
+    },
+    {
+      id: 4,
+      formula: 'd = ½(v₀ + vₙ)t',
+      name: 'Average velocity displacement (no acceleration)',
+      missing: 'a',
+      requiredVars: ['d', 'v0', 'vf', 't'],
+      solve(k) {
+        const results = {};
+        if (has(k, 'v0') && has(k, 'vf') && has(k, 't')) results.d  = 0.5 * (k.v0 + k.vf) * k.t;
+        if (has(k, 'd')  && has(k, 'vf') && has(k, 't')) results.v0 = 2 * k.d / k.t - k.vf;
+        if (has(k, 'd')  && has(k, 'v0') && has(k, 't')) results.vf = 2 * k.d / k.t - k.v0;
+        if (has(k, 'd')  && has(k, 'v0') && has(k, 'vf')) results.t = 2 * k.d / (k.v0 + k.vf);
+        return results;
+      },
+      steps(k, sol) {
+        if (has(sol, 'd')) return [
+          `Start with: <code>d = ½(v₀ + vₙ)t</code>`,
+          `Substitute: <code>d = ½(${fmt(k.v0)} + ${fmt(k.vf)})(${fmt(k.t)})</code>`,
+          `<code>d = ½(${fmt(k.v0+k.vf)})(${fmt(k.t)}) = ${fmt(sol.d)} m</code>`,
+        ];
+        if (has(sol, 'v0')) return [
+          `Rearrange: <code>v₀ = 2d/t - vₙ</code>`,
+          `Substitute: <code>v₀ = 2(${fmt(k.d)})/${fmt(k.t)} - ${fmt(k.vf)}</code>`,
+          `<code>v₀ = ${fmt(sol.v0)} m/s</code>`,
+        ];
+        if (has(sol, 'vf')) return [
+          `Rearrange: <code>vₙ = 2d/t - v₀</code>`,
+          `Substitute: <code>vₙ = 2(${fmt(k.d)})/${fmt(k.t)} - ${fmt(k.v0)}</code>`,
+          `<code>vₙ = ${fmt(sol.vf)} m/s</code>`,
+        ];
+        if (has(sol, 't')) return [
+          `Rearrange: <code>t = 2d / (v₀ + vₙ)</code>`,
+          `Substitute: <code>t = 2(${fmt(k.d)}) / (${fmt(k.v0)} + ${fmt(k.vf)})</code>`,
+          `<code>t = ${fmt(sol.t)} s</code>`,
+        ];
+        return [];
+      },
+    },
+  ];
+
+  // ---- Helpers ----
+  function has(obj, key) {
+    const v = obj[key];
+    if (v === undefined || v === null) return false;
+    if (Array.isArray(v)) return v.length > 0 && v.every(x => typeof x === 'number' && !isNaN(x));
+    return !isNaN(v);
+  }
+
+  function fmt(n) {
+    if (Array.isArray(n)) return n.map(fmt).join(' or ');
+    if (!isFinite(n)) return 'undefined';
+    // Show up to 4 sig figs, trimming trailing zeros
+    const s = parseFloat(n.toPrecision(4)).toString();
+    return s;
+  }
+
+  function closeEnough(a, b) {
+    return Math.abs(a - b) < Math.max(1e-6, Math.abs(b) * 0.01);
+  }
+
+  const INPUTS = {
+    d:  document.getElementById('var-d'),
+    v0: document.getElementById('var-v0'),
+    vf: document.getElementById('var-vf'),
+    a:  document.getElementById('var-a'),
+    t:  document.getElementById('var-t'),
+  };
+
+  const UNITS = { d: 'm', v0: 'm/s', vf: 'm/s', a: 'm/s²', t: 's' };
+  const LABELS = { d: 'Displacement (d)', v0: 'Initial velocity (v₀)', vf: 'Final velocity (vₙ)', a: 'Acceleration (a)', t: 'Time (t)' };
+
+  // ---- Read inputs ----
+  function readKnowns() {
+    const k = {};
+    for (const [key, inp] of Object.entries(INPUTS)) {
+      const val = parseFloat(inp.value);
+      if (!isNaN(val)) k[key] = val;
+    }
+    return k;
+  }
+
+  // ---- Count and enable ----
+  const knownCountEl = document.getElementById('known-count');
+  const btnSolve     = document.getElementById('btn-solve');
+  const errorMsg     = document.getElementById('error-msg');
+
+  function onInput() {
+    const k = readKnowns();
+    const n = Object.keys(k).length;
+
+    // Reset styles
+    for (const inp of Object.values(INPUTS)) {
+      inp.classList.remove('known', 'solved');
+      if (!isNaN(parseFloat(inp.value))) inp.classList.add('known');
+    }
+
+    errorMsg.style.display = 'none';
+
+    if (n < 3) {
+      knownCountEl.textContent = `${n} of 5 filled in. Enter ${3 - n} more to enable Solve.`;
+      knownCountEl.className = '';
+      btnSolve.disabled = true;
+    } else if (n === 3) {
+      knownCountEl.textContent = '3 variables known. Ready to solve.';
+      knownCountEl.className = 'ok';
+      btnSolve.disabled = false;
+    } else {
+      knownCountEl.textContent = `${n} variables entered. The widget will use 3 of them.`;
+      knownCountEl.className = 'warn';
+      btnSolve.disabled = false;
+    }
+  }
+
+  for (const inp of Object.values(INPUTS)) {
+    inp.addEventListener('input', onInput);
+  }
+
+  // Clear buttons
+  document.querySelectorAll('.clear-var').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.var;
+      INPUTS[key].value = '';
+      INPUTS[key].classList.remove('known', 'solved');
+      onInput();
+    });
+  });
+
+  // ---- Solve ----
+  btnSolve.addEventListener('click', solve);
+
+  function solve() {
+    const k = readKnowns();
+    errorMsg.style.display = 'none';
+
+    // Run every equation that can produce anything new (or that redundantly
+    // recomputes an already-known value, which is how we validate consistency).
+    const contributions = []; // { eq, sol, solvedKeys }
+    const merged = {};        // var -> { values: [...], eqIds: [...] }
+    let inconsistency = null;
+
+    for (const eq of EQUATIONS) {
+      const sol = eq.solve(k);
+      const keys = Object.keys(sol);
+      if (keys.length === 0) continue;
+
+      let contributesNewValue = false;
+
+      for (const key of keys) {
+        const val = sol[key];
+        const candidates = Array.isArray(val) ? val : [val];
+
+        if (has(k, key)) {
+          // Redundant given: this equation recomputed a value the student already
+          // entered. Check it actually agrees, instead of silently ignoring it.
+          const matches = candidates.some(c => closeEnough(c, k[key]));
+          if (!matches && !inconsistency) {
+            inconsistency = { key, existing: [k[key]], candidates };
+          }
+          continue;
+        }
+
+        contributesNewValue = true;
+        if (!(key in merged)) {
+          merged[key] = { values: candidates.slice(), eqIds: [eq.id] };
+        } else {
+          const existing = merged[key].values;
+          const overlap = existing.filter(e => candidates.some(c => closeEnough(c, e)));
+          if (overlap.length === 0 && !inconsistency) {
+            inconsistency = { key, existing, candidates };
+          } else if (overlap.length > 0) {
+            merged[key].values = overlap;
+          }
+          merged[key].eqIds.push(eq.id);
+        }
+      }
+
+      if (contributesNewValue) {
+        contributions.push({ eq, sol, solvedKeys: keys.filter(sk => !has(k, sk)) });
+      }
+    }
+
+    if (inconsistency) {
+      errorMsg.style.display = 'block';
+      errorMsg.innerHTML = `The values you entered are not consistent: solving for <strong>${LABELS[inconsistency.key]}</strong> gives <code>${fmt(inconsistency.existing.length > 1 ? inconsistency.existing : inconsistency.existing[0])}</code> from one equation but <code>${fmt(inconsistency.candidates.length > 1 ? inconsistency.candidates : inconsistency.candidates[0])}</code> from another. Double-check your inputs.`;
+      document.getElementById('results-card').style.display = 'none';
+      return;
+    }
+
+    if (contributions.length === 0) {
+      errorMsg.style.display = 'block';
+      errorMsg.innerHTML = 'No new variables could be solved from these values. Check that you have entered at least 3 variables.';
+      document.getElementById('results-card').style.display = 'none';
+      return;
+    }
+
+    displayResults(k, contributions, merged);
+  }
+
+  function displayResults(k, contributions, merged) {
+    const card = document.getElementById('results-card');
+    card.style.display = 'block';
+
+    const eqIds = [...new Set(contributions.map(c => c.eq.id))].sort((a, b) => a - b);
+    document.getElementById('result-header').textContent =
+      `Used Equation${eqIds.length > 1 ? 's' : ''} ${eqIds.join(', ')}.`;
+    document.getElementById('eq-formula').textContent = contributions.map(c => c.eq.formula).join('   |   ');
+    document.getElementById('eq-name').textContent = contributions.map(c => c.eq.name).join('; ');
+
+    // Solved value boxes: every known input, plus every newly solved variable.
+    const svEl = document.getElementById('solved-values');
+    svEl.innerHTML = '';
+
+    for (const vk of Object.keys(INPUTS)) {
+      const isSolved = vk in merged;
+      if (!has(k, vk) && !isSolved) continue;
+
+      const box = document.createElement('div');
+      box.className = 'solved-box';
+      box.style.borderColor = isSolved ? '#8b3a0f' : '#4a7c4a';
+      const displayVal = isSolved
+        ? fmt(merged[vk].values.length > 1 ? merged[vk].values : merged[vk].values[0])
+        : fmt(k[vk]);
+
+      box.innerHTML = `
+        <div class="s-label">${LABELS[vk]}</div>
+        <div class="s-value" style="color:${isSolved ? '#8b3a0f' : '#2e6b2e'}">${displayVal}</div>
+        <div class="s-unit">${UNITS[vk]}</div>
+      `;
+      svEl.appendChild(box);
+    }
+
+    // Mark solved inputs
+    for (const [key, inp] of Object.entries(INPUTS)) {
+      inp.classList.remove('known', 'solved');
+      if (has(k, key)) inp.classList.add('known');
+      if (key in merged) {
+        inp.value = fmt(merged[key].values.length === 1 ? merged[key].values[0] : merged[key].values);
+        inp.classList.add('solved');
+      }
+    }
+
+    // Steps: every contributing equation shows its own derivation.
+    const stepsEl = document.getElementById('steps-box');
+    let html = '';
+    for (const { eq, sol } of contributions) {
+      const steps = eq.steps(k, sol);
+      if (steps.length === 0) continue;
+      html += `<p><strong>From Equation ${eq.id} (${eq.formula}):</strong></p><ol>` +
+        steps.map(s => `<li>${s}</li>`).join('') + '</ol>';
+    }
+    stepsEl.innerHTML = html;
+
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---- Reset ----
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    for (const inp of Object.values(INPUTS)) {
+      inp.value = '';
+      inp.classList.remove('known', 'solved');
+    }
+    document.getElementById('results-card').style.display = 'none';
+    errorMsg.style.display = 'none';
+    knownCountEl.textContent = 'Fill in 3 variables to enable Solve.';
+    knownCountEl.className = '';
+    btnSolve.disabled = true;
+  });
+
+  // ---- Reference card ----
+  function buildReference() {
+    const container = document.getElementById('eq-reference');
+    EQUATIONS.forEach(eq => {
+      const row = document.createElement('div');
+      row.className = 'eq-ref-row';
+      row.innerHTML = `
+        <span class="eq-ref-num">${eq.id}.</span>
+        <span class="eq-ref-formula">${eq.formula}</span>
+        <span class="eq-ref-missing">missing: <em>${eq.missing}</em></span>
+      `;
+      row.addEventListener('click', () => loadExample(eq.id));
+      container.appendChild(row);
+    });
+  }
+
+  // Example sets: one per equation
+  const EXAMPLES = {
+    1: { v0: 5,   a: 3,   t: 4   },  // solve vf
+    2: { v0: 0,   a: 9.8, t: 3   },  // solve d
+    3: { v0: 10,  a: -2,  d: 20  },  // solve vf
+    4: { v0: 0,   vf: 20, t: 5   },  // solve d
+  };
+
+  function loadExample(eqId) {
+    // Reset first
+    for (const inp of Object.values(INPUTS)) {
+      inp.value = '';
+      inp.classList.remove('known', 'solved');
+    }
+    document.getElementById('results-card').style.display = 'none';
+    errorMsg.style.display = 'none';
+
+    const ex = EXAMPLES[eqId];
+    for (const [vk, vv] of Object.entries(ex)) {
+      INPUTS[vk].value = vv;
+    }
+    onInput();
+
+    // Highlight active row
+    document.querySelectorAll('.eq-ref-row').forEach((r, i) => {
+      r.classList.toggle('active', i === eqId - 1);
+    });
+  }
+
+  buildReference();
+  onInput();
+</script>
+</body>
+</html>

@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motion Graphs: Physics 1 Widget</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Georgia, 'Times New Roman', serif;
+      background: #f5f0e8;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 4px;
+      color: #1a1a1a;
+    }
+
+    .subtitle {
+      font-size: 0.92rem;
+      text-align: center;
+      color: #555;
+      margin-bottom: 20px;
+      font-style: italic;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #d0c8b8;
+      border-radius: 8px;
+      padding: 20px 24px;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: bold;
+      margin-bottom: 14px;
+      color: #2c2c2c;
+      border-bottom: 1px solid #e5ddd0;
+      padding-bottom: 6px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .control-row label {
+      font-size: 0.93rem;
+      min-width: 210px;
+      color: #333;
+    }
+
+    .control-row label span {
+      font-weight: bold;
+      color: #8b3a0f;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      min-width: 160px;
+      accent-color: #8b3a0f;
+      cursor: pointer;
+    }
+
+    #graph-container {
+      position: relative;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fdfaf5;
+    }
+
+    #track-container {
+      position: relative;
+      height: 64px;
+      background: #eee8dc;
+      border: 1px solid #c8bea8;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    #track-line {
+      position: absolute;
+      bottom: 18px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: #a08060;
+    }
+
+    #moving-object {
+      position: absolute;
+      bottom: 22px;
+      width: 28px;
+      height: 28px;
+      background: #8b3a0f;
+      border-radius: 50%;
+      transform: translateX(-50%);
+      transition: background 0.2s;
+    }
+
+    .readout-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .readout-box {
+      background: #f5f0e8;
+      border: 1px solid #d0c8b8;
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .readout-box .label {
+      font-size: 0.78rem;
+      color: #666;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .readout-box .value {
+      font-size: 1.25rem;
+      font-weight: bold;
+      color: #8b3a0f;
+      font-family: 'Courier New', monospace;
+    }
+
+    .readout-box .unit { font-size: 0.75rem; color: #888; }
+
+    #insight {
+      background: #f0ebe0;
+      border-left: 4px solid #8b3a0f;
+      border-radius: 0 6px 6px 0;
+      padding: 10px 14px;
+      font-size: 0.91rem;
+      color: #2c2c2c;
+      margin-top: 12px;
+      min-height: 40px;
+      line-height: 1.5;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    button {
+      padding: 8px 20px;
+      font-size: 0.9rem;
+      font-family: Georgia, serif;
+      border: 1px solid #8b3a0f;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    #btn-play { background: #8b3a0f; color: #fff; }
+    #btn-play:hover { background: #6e2d0a; }
+    #btn-reset { background: #fff; color: #8b3a0f; }
+    #btn-reset:hover { background: #f5ede6; }
+
+    .graph-label { font-size: 0.78rem; color: #666; text-align: center; margin-top: -4px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+  <h1>Motion Graphs</h1>
+  <p class="subtitle">Set a starting position and a constant velocity; watch the position and velocity graphs build as the object moves.</p>
+
+  <div class="card">
+    <h2>Controls</h2>
+
+    <div class="control-row">
+      <label>Starting position (x<sub>0</sub>): <span id="x0-display">0</span> m</label>
+      <input type="range" id="x0-slider" min="-20" max="20" step="1" value="0" />
+    </div>
+
+    <div class="control-row">
+      <label>Velocity (v): <span id="v-display">3</span> m/s</label>
+      <input type="range" id="v-slider" min="-10" max="10" step="0.5" value="3" />
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-play">Play</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Position-Time Graph (0 to 10 s)</h2>
+    <div id="graph-container">
+      <canvas id="xt-canvas" height="180"></canvas>
+    </div>
+    <p class="graph-label">Time (s) &rarr;</p>
+
+    <h2>Velocity-Time Graph (0 to 10 s)</h2>
+    <div id="graph-container">
+      <canvas id="vt-canvas" height="140"></canvas>
+    </div>
+    <p class="graph-label">Time (s) &rarr;</p>
+  </div>
+
+  <div class="card">
+    <h2>Object in Motion</h2>
+    <div id="track-container">
+      <div id="track-line"></div>
+      <div id="moving-object"></div>
+    </div>
+
+    <div class="readout-grid">
+      <div class="readout-box">
+        <div class="label">Time</div>
+        <div class="value" id="read-t">0.0</div>
+        <div class="unit">s</div>
+      </div>
+      <div class="readout-box">
+        <div class="label">Position</div>
+        <div class="value" id="read-x">0.0</div>
+        <div class="unit">m</div>
+      </div>
+      <div class="readout-box">
+        <div class="label">Velocity</div>
+        <div class="value" id="read-v">0.0</div>
+        <div class="unit">m/s</div>
+      </div>
+    </div>
+
+    <div id="insight">Set a starting position and velocity, then press Play.</div>
+  </div>
+
+<script>
+  const x0Slider  = document.getElementById('x0-slider');
+  const vSlider   = document.getElementById('v-slider');
+  const x0Display = document.getElementById('x0-display');
+  const vDisplay  = document.getElementById('v-display');
+  const btnPlay   = document.getElementById('btn-play');
+  const btnReset  = document.getElementById('btn-reset');
+  const xtCanvas  = document.getElementById('xt-canvas');
+  const xtCtx     = xtCanvas.getContext('2d');
+  const vtCanvas  = document.getElementById('vt-canvas');
+  const vtCtx     = vtCanvas.getContext('2d');
+  const objEl     = document.getElementById('moving-object');
+  const trackEl   = document.getElementById('track-container');
+  const readT     = document.getElementById('read-t');
+  const readX     = document.getElementById('read-x');
+  const readV     = document.getElementById('read-v');
+  const insight   = document.getElementById('insight');
+
+  const T_MAX = 10;
+  let x0 = 0, v = 3;
+  let running = false;
+  let t = 0, x = 0;
+  let rafId = null;
+  let lastStamp = null;
+  let graphPoints = [];
+
+  function resizeCanvases() {
+    xtCanvas.width  = xtCanvas.parentElement.clientWidth;
+    xtCanvas.height = 180;
+    vtCanvas.width  = vtCanvas.parentElement.clientWidth;
+    vtCanvas.height = 140;
+    drawGraphs();
+  }
+
+  x0Slider.addEventListener('input', () => {
+    x0 = parseFloat(x0Slider.value);
+    x0Display.textContent = x0;
+    if (!running) resetSim();
+  });
+
+  vSlider.addEventListener('input', () => {
+    v = parseFloat(vSlider.value);
+    vDisplay.textContent = v;
+    if (!running) resetSim();
+  });
+
+  function niceInterval(range, targetDivisions) {
+    const raw  = range / targetDivisions;
+    const mag  = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const nice = [1, 2, 5, 10];
+    let best   = nice[nice.length - 1] * mag;
+    for (const n of nice) { if (n * mag >= raw) { best = n * mag; break; } }
+    return best || 1;
+  }
+
+  function drawLineGraph(ctx, canvas, valueAtEnd, valueAtStart, valueKey, color, yLabel) {
+    const W = canvas.width, H = canvas.height;
+    const PAD = { top: 16, right: 16, bottom: 26, left: 48 };
+    const plotW = W - PAD.left - PAD.right;
+    const plotH = H - PAD.top - PAD.bottom;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#fdfaf5';
+    ctx.fillRect(0, 0, W, H);
+
+    const rawMin = Math.min(valueAtStart, valueAtEnd, 0);
+    const rawMax = Math.max(valueAtStart, valueAtEnd, 0);
+    const pad = Math.max(2, (rawMax - rawMin) * 0.15);
+    const vMin = rawMin - pad;
+    const vMax = rawMax + pad;
+    const vRange = (vMax - vMin) || 10;
+
+    function toX(tVal) { return PAD.left + (tVal / T_MAX) * plotW; }
+    function toY(val) { return PAD.top + (1 - (val - vMin) / vRange) * plotH; }
+
+    ctx.strokeStyle = '#e0d8cc';
+    ctx.lineWidth = 1;
+    for (let ti = 0; ti <= T_MAX; ti += 2) {
+      const gx = toX(ti);
+      ctx.beginPath(); ctx.moveTo(gx, PAD.top); ctx.lineTo(gx, PAD.top + plotH); ctx.stroke();
+    }
+
+    const niceStep = niceInterval(vRange, 4);
+    const gridStart = Math.ceil(vMin / niceStep) * niceStep;
+    for (let vi = gridStart; vi <= vMax + 1e-9; vi += niceStep) {
+      const gy = toY(vi);
+      ctx.beginPath(); ctx.moveTo(PAD.left, gy); ctx.lineTo(PAD.left + plotW, gy); ctx.stroke();
+    }
+
+    if (vMin < 0 && vMax > 0) {
+      ctx.strokeStyle = '#2255aa';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      const zy = toY(0);
+      ctx.beginPath(); ctx.moveTo(PAD.left, zy); ctx.lineTo(PAD.left + plotW, zy); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(PAD.left, PAD.top);
+    ctx.lineTo(PAD.left, PAD.top + plotH);
+    ctx.lineTo(PAD.left + plotW, PAD.top + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = '#444';
+    ctx.font = '10px Georgia, serif';
+    ctx.textAlign = 'center';
+    for (let ti = 0; ti <= T_MAX; ti += 2) ctx.fillText(ti, toX(ti), PAD.top + plotH + 16);
+    ctx.textAlign = 'right';
+    for (let vi = gridStart; vi <= vMax + 1e-9; vi += niceStep) ctx.fillText(vi.toFixed(0), PAD.left - 6, toY(vi) + 3);
+
+    ctx.save();
+    ctx.translate(12, PAD.top + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.font = '10px Georgia, serif';
+    ctx.fillText(yLabel, 0, 0);
+    ctx.restore();
+
+    if (graphPoints.length > 1) {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.moveTo(toX(graphPoints[0].t), toY(graphPoints[0][valueKey]));
+      for (let i = 1; i < graphPoints.length; i++) {
+        ctx.lineTo(toX(graphPoints[i].t), toY(graphPoints[i][valueKey]));
+      }
+      ctx.stroke();
+    }
+
+    if (graphPoints.length > 0) {
+      const last = graphPoints[graphPoints.length - 1];
+      ctx.beginPath();
+      ctx.arc(toX(last.t), toY(last[valueKey]), 5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  }
+
+  function drawGraphs() {
+    const xAtEnd = x0 + v * T_MAX;
+    drawLineGraph(xtCtx, xtCanvas, xAtEnd, x0, 'x', '#8b3a0f', 'x (m)');
+    drawLineGraph(vtCtx, vtCanvas, v, v, 'v', '#2255aa', 'v (m/s)');
+  }
+
+  function updateObject() {
+    const trackW = trackEl.clientWidth;
+    const pxPerMeter = 6;
+    const centerPx = trackW / 2;
+    const visualX = ((centerPx + x * pxPerMeter) % trackW + trackW) % trackW;
+    objEl.style.left = visualX + 'px';
+    objEl.style.background = v >= 0 ? '#8b3a0f' : '#2255aa';
+  }
+
+  function updateReadouts() {
+    readT.textContent = t.toFixed(1);
+    readX.textContent = x.toFixed(1);
+    readV.textContent = v.toFixed(1);
+    updateInsight();
+  }
+
+  function updateInsight() {
+    let msg;
+    if (v === 0) {
+      msg = 'Velocity is zero, so the object stays at rest. The position-time graph is a flat horizontal line.';
+    } else {
+      msg = `Velocity is constant at ${v.toFixed(1)} m/s, so the position-time graph is a straight line with slope ${v.toFixed(1)} m/s. The velocity-time graph is a flat horizontal line, since velocity never changes.`;
+    }
+    insight.textContent = msg;
+  }
+
+  function resetSim() {
+    cancelAnimationFrame(rafId);
+    running = false;
+    t = 0;
+    x = x0;
+    graphPoints = [{ t: 0, x: x0, v: v }];
+    btnPlay.textContent = 'Play';
+    updateObject();
+    updateReadouts();
+    drawGraphs();
+  }
+
+  function loop(stamp) {
+    if (!running) return;
+    if (lastStamp === null) lastStamp = stamp;
+    const dt = Math.min((stamp - lastStamp) / 1000, 0.05);
+    lastStamp = stamp;
+
+    t += dt;
+    x = x0 + v * t;
+    graphPoints.push({ t, x, v });
+
+    updateObject();
+    updateReadouts();
+    drawGraphs();
+
+    if (t >= T_MAX) {
+      t = T_MAX;
+      x = x0 + v * T_MAX;
+      running = false;
+      btnPlay.textContent = 'Play';
+      updateReadouts();
+      return;
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  btnPlay.addEventListener('click', () => {
+    if (running) {
+      running = false;
+      cancelAnimationFrame(rafId);
+      btnPlay.textContent = 'Resume';
+      lastStamp = null;
+    } else {
+      if (t >= T_MAX) resetSim();
+      running = true;
+      btnPlay.textContent = 'Pause';
+      lastStamp = null;
+      rafId = requestAnimationFrame(loop);
+    }
+  });
+
+  btnReset.addEventListener('click', () => {
+    lastStamp = null;
+    resetSim();
+  });
+
+  window.addEventListener('resize', () => { resizeCanvases(); resetSim(); });
+
+  resizeCanvases();
+  resetSim();
+</script>
+</body>
+</html>

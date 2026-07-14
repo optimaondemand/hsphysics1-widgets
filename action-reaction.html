@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Action-Reaction Pair Visualizer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #f8fafc;
+      color: #1a1a1a;
+      padding: 20px;
+    }
+    .widget-header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .widget-header h1 {
+      font-size: 21px;
+      font-weight: 700;
+      color: #1B2A4A;
+      margin-bottom: 4px;
+    }
+    .widget-header p {
+      font-size: 13px;
+      color: #555;
+    }
+    /* Scenario buttons */
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .scenario-btn {
+      background: #fff;
+      border: 2px solid #c7cdd1;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #333;
+      cursor: pointer;
+      text-align: left;
+      line-height: 1.3;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .scenario-btn:hover { border-color: #1B2A4A; background: #f0f4f8; }
+    .scenario-btn.active {
+      border-color: #1B2A4A;
+      background: #1B2A4A;
+      color: #fff;
+    }
+    /* Canvas panel */
+    .visual-panel {
+      background: #fff;
+      border: 1px solid #dde3ea;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 4px;
+    }
+    /* Force description cards */
+    .force-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .force-card {
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .force-card.action {
+      background: #fff3e0;
+      border: 1px solid #e05a2b;
+    }
+    .force-card.reaction {
+      background: #e8f0fb;
+      border: 1px solid #1E4D8C;
+    }
+    .force-card-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .force-card.action .force-card-label { color: #c04000; }
+    .force-card.reaction .force-card-label { color: #1E4D8C; }
+    .force-card-text {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #1a1a1a;
+    }
+    /* Key facts bar */
+    .facts-bar {
+      background: #eaf4ea;
+      border: 1px solid #2D6A2D;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #1a3a1a;
+      text-align: center;
+      font-weight: 600;
+    }
+    .facts-bar span { margin: 0 8px; }
+    /* Description */
+    .description-box {
+      background: #f0f4f8;
+      border-left: 3px solid #1B2A4A;
+      border-radius: 0 4px 4px 0;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #333;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+    .reset-row { text-align: center; }
+    button#resetBtn {
+      background: #1B2A4A;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 24px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button#resetBtn:hover { background: #2E4272; }
+  </style>
+</head>
+<body>
+
+<div class="widget-header">
+  <h1>Action-Reaction Pair Visualizer</h1>
+  <p>Choose a scenario. See both Newton's 3rd Law forces at the same time.</p>
+</div>
+
+<!-- Scenario buttons -->
+<div class="scenario-grid">
+  <button class="scenario-btn active" data-idx="0">1. Person Pushes a Wall</button>
+  <button class="scenario-btn" data-idx="1">2. Two Skaters Push Off</button>
+  <button class="scenario-btn" data-idx="2">3. Swimmer Pushes Water</button>
+  <button class="scenario-btn" data-idx="3">4. Jumping: Person and Earth</button>
+</div>
+
+<!-- Visual area -->
+<div class="visual-panel">
+  <canvas id="vis" height="170"></canvas>
+</div>
+
+<!-- Force cards -->
+<div class="force-cards">
+  <div class="force-card action">
+    <div class="force-card-label">Action Force (orange arrow)</div>
+    <div class="force-card-text" id="actionText"></div>
+  </div>
+  <div class="force-card reaction">
+    <div class="force-card-label">Reaction Force (blue arrow)</div>
+    <div class="force-card-text" id="reactionText"></div>
+  </div>
+</div>
+
+<!-- Key facts -->
+<div class="facts-bar">
+  <span>Same magnitude ✓</span>
+  <span>Opposite direction ✓</span>
+  <span>Different objects ✓</span>
+</div>
+
+<!-- Description -->
+<div class="description-box" id="descBox"></div>
+
+<div class="reset-row">
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+  const scenarios = [
+    {
+      labelA: 'Person',
+      labelB: 'Wall',
+      shapeA: 'person',
+      shapeB: 'block',
+      colorA: '#1E4D8C',
+      colorB: '#6b5b45',
+      actionDir: 'right',
+      actionText: 'Force of Person on Wall: Person pushes the wall to the right.',
+      reactionText: 'Force of Wall on Person: Wall pushes back on the person to the left.',
+      description: 'When you push a wall, the wall pushes back on you with the same force. This is why you feel resistance; you slide back if the floor has little friction. The forces are equal in size but act on different objects.',
+    },
+    {
+      labelA: 'Skater A',
+      labelB: 'Skater B',
+      shapeA: 'person',
+      shapeB: 'person',
+      colorA: '#1E4D8C',
+      colorB: '#7b3fa0',
+      actionDir: 'right',
+      actionText: 'Force of Skater A on Skater B: Skater A pushes Skater B to the right.',
+      reactionText: 'Force of Skater B on Skater A: Skater B pushes Skater A to the left.',
+      description: 'Both skaters accelerate away from each other. The lighter skater moves faster (a = F/m), but both forces are equal. Neither skater is more "in charge" of the push; they both push equally.',
+    },
+    {
+      labelA: 'Swimmer',
+      labelB: 'Water',
+      shapeA: 'person',
+      shapeB: 'water',
+      colorA: '#1E4D8C',
+      colorB: '#2980b9',
+      actionDir: 'right',
+      actionText: 'Force of Swimmer on Water: Swimmer pushes water backward.',
+      reactionText: 'Force of Water on Swimmer: Water pushes swimmer forward.',
+      description: 'The swimmer pushes water backward; the water pushes the swimmer forward by the exact same amount. This is how swimming works: every stroke backward creates a forward reaction force on the swimmer.',
+    },
+    {
+      labelA: 'Person',
+      labelB: 'Earth',
+      shapeA: 'person',
+      shapeB: 'earth',
+      colorA: '#1E4D8C',
+      colorB: '#2D6A2D',
+      actionDir: 'down',
+      actionText: 'Force of Person on Earth: Person pushes Earth downward while jumping.',
+      reactionText: 'Force of Earth on Person: Earth pushes person upward (the jump!).',
+      description: 'To jump, you push Earth downward. Earth pushes you upward with an equal force. Earth barely moves because its mass is enormous, but the forces are still equal and opposite. You can\'t jump without pushing the planet.',
+    },
+  ];
+
+  let current = 0;
+
+  const canvas = document.getElementById('vis');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    canvas.width = canvas.parentElement.clientWidth - 32;
+  }
+
+  function drawArrowRight(x1, y, x2, color, label) {
+    const headLen = 12;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x1, y);
+    ctx.lineTo(x2, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y - 6);
+    ctx.lineTo(x2 + headLen, y);
+    ctx.lineTo(x2, y + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, (x1 + x2) / 2, y - 8);
+  }
+
+  function drawArrowLeft(x1, y, x2, color, label) {
+    const headLen = 12;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x1, y);
+    ctx.lineTo(x2, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x2, y - 6);
+    ctx.lineTo(x2 - headLen, y);
+    ctx.lineTo(x2, y + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, (x1 + x2) / 2, y - 8);
+  }
+
+  function drawArrowDown(x, y1, y2, color, label) {
+    const headLen = 10;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y1);
+    ctx.lineTo(x, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y2);
+    ctx.lineTo(x + 5, y2);
+    ctx.lineTo(x, y2 + headLen);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(label, x - 8, (y1 + y2) / 2 + 4);
+  }
+
+  function drawArrowUp(x, y1, y2, color, label) {
+    const headLen = 10;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y1);
+    ctx.lineTo(x, y2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y2);
+    ctx.lineTo(x + 5, y2);
+    ctx.lineTo(x, y2 - headLen);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, x + 8, (y1 + y2) / 2 + 4);
+  }
+
+  function drawShape(type, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    if (type === 'block') {
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, w, h);
+    } else if (type === 'person') {
+      const cx = x + w / 2;
+      ctx.beginPath();
+      ctx.arc(cx, y + 14, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 24);
+      ctx.lineTo(cx, y + h - 14);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, y + 32);
+      ctx.lineTo(cx, y + 40);
+      ctx.lineTo(cx + 14, y + 32);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, y + h - 14);
+      ctx.lineTo(cx, y + h - 28);
+      ctx.lineTo(cx + 12, y + h - 14);
+      ctx.stroke();
+    } else if (type === 'water') {
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e6fa0';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('≋', x + w / 2, y + h / 2 + 7);
+    } else if (type === 'earth') {
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4ea044';
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h / 2, 16, 10, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawScene() {
+    const sc = scenarios[current];
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const objW = 58, objH = 70;
+    const gapX = 90;
+    const centerY = H / 2;
+
+    const axLeft = W / 2 - gapX / 2 - objW;
+    const bxLeft = W / 2 + gapX / 2;
+    const objTop = centerY - objH / 2;
+
+    // Draw objects
+    drawShape(sc.shapeA, axLeft, objTop, objW, objH, sc.colorA);
+    drawShape(sc.shapeB, bxLeft, objTop, objW, objH, sc.colorB);
+
+    // Labels under objects
+    ctx.fillStyle = '#333';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(sc.labelA, axLeft + objW / 2, objTop + objH + 14);
+    ctx.fillText(sc.labelB, bxLeft + objW / 2, objTop + objH + 14);
+
+    const ORANGE = '#e05a2b';
+    const BLUE = '#1E4D8C';
+    const arrowLen = 60;
+
+    if (sc.actionDir === 'right') {
+      // Action: A pushes B (arrow on B, pointing right/outward FROM A)
+      drawArrowRight(bxLeft + objW, centerY - 14, bxLeft + objW + arrowLen, ORANGE, 'F on ' + sc.labelB);
+      // Reaction: B pushes A (arrow on A, pointing left/outward FROM B)
+      drawArrowLeft(axLeft, centerY + 14, axLeft - arrowLen, BLUE, 'F on ' + sc.labelA);
+    } else if (sc.actionDir === 'down') {
+      // Action: A pushes B down (arrow on B pointing down, starting at B's bottom edge)
+      drawArrowDown(bxLeft + objW / 2, objTop + objH, objTop + objH + 34, ORANGE, 'F on ' + sc.labelB);
+      // Reaction: B pushes A up (arrow on A pointing up, starting at A's top edge)
+      drawArrowUp(axLeft + objW / 2, objTop, objTop - 34, BLUE, 'F on ' + sc.labelA);
+    }
+  }
+
+  function updateText() {
+    const sc = scenarios[current];
+    document.getElementById('actionText').textContent = sc.actionText;
+    document.getElementById('reactionText').textContent = sc.reactionText;
+    document.getElementById('descBox').textContent = sc.description;
+  }
+
+  function selectScenario(idx) {
+    current = idx;
+    document.querySelectorAll('.scenario-btn').forEach((b, i) => {
+      b.classList.toggle('active', i === idx);
+    });
+    drawScene();
+    updateText();
+  }
+
+  document.querySelectorAll('.scenario-btn').forEach((btn) => {
+    btn.addEventListener('click', () => selectScenario(parseInt(btn.dataset.idx)));
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => selectScenario(0));
+
+  window.addEventListener('resize', () => { resize(); drawScene(); });
+
+  resize();
+  selectScenario(0);
+</script>
+</body>
+</html>
